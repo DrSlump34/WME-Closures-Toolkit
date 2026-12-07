@@ -8,7 +8,7 @@
 // @name:he      WME Closures Toolkit
 // @name:it      WME Closures Toolkit
 // @namespace    http://tampermonkey.net/
-// @version      1.27.02
+// @version      1.27.03
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2NCcgaGVpZ2h0PSc2NCcgdmlld0JveD0nMCAtMi41IDY4IDY4Jz48ZGVmcz48Y2xpcFBhdGggaWQ9J2InPjxyZWN0IHg9JzAnIHk9JzEzJyB3aWR0aD0nNjgnIGhlaWdodD0nMTQnIHJ4PSc1Jy8+PC9jbGlwUGF0aD48L2RlZnM+PHJlY3QgeD0nMCcgeT0nMTMnIHdpZHRoPSc2OCcgaGVpZ2h0PScxNCcgcng9JzUnIGZpbGw9JyMyMjInLz48ZyBjbGlwLXBhdGg9J3VybCgjYiknPjxsaW5lIHgxPScxMCcgeTE9JzEzJyB4Mj0nMCcgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPScyNCcgeTE9JzEzJyB4Mj0nMTQnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48bGluZSB4MT0nMzgnIHkxPScxMycgeDI9JzI4JyB5Mj0nMjcnIHN0cm9rZT0nI2U1MzkzNScgc3Ryb2tlLXdpZHRoPSc1Jy8+PGxpbmUgeDE9JzUyJyB5MT0nMTMnIHgyPSc0MicgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPSc2NicgeTE9JzEzJyB4Mj0nNTYnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48L2c+PHJlY3QgeD0nOCcgeT0nMjcnIHdpZHRoPSc4JyBoZWlnaHQ9JzE4JyByeD0nNCcgZmlsbD0nIzIyMicvPjxyZWN0IHg9JzUyJyB5PScyNycgd2lkdGg9JzgnIGhlaWdodD0nMTgnIHJ4PSc0JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nMicgeT0nNDMnIHdpZHRoPScyMCcgaGVpZ2h0PSc3JyByeD0nMy41JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nNDYnIHk9JzQzJyB3aWR0aD0nMjAnIGhlaWdodD0nNycgcng9JzMuNScgZmlsbD0nIzIyMicvPjwvc3ZnPg==
 // @description  Recurring closures for segments and turns: draw or import an area, select from a GPS track, queue and apply in bulk
 // @description:fr Fermetures récurrentes de segments et de virages : tracez ou importez une zone, sélectionnez depuis un tracé GPS, mettez en file et appliquez en lot
@@ -8673,25 +8673,22 @@ const fetchLastTileBuild=()=>new Promise(resolve=>{
         ontimeout:()=>resolve(0),
     });
 });
-// ─── Modifié après l'assemblage : autre chose que le verrou ? (1.26.06) ─────
-// Proposé par checcoconf (Waze Italia, issue GitHub #1 du 12/11/2026), repris ici.
-// `updatedOn` avance aussi sur un simple changement de verrou (le déverrouillage qu'on demande
-// pour pouvoir poser la fermeture), qui ne change rien à ce que l'assemblage publie : ce segment
-// n'a pas à attendre le suivant. `updatedOn` ne dit pas CE qui a changé ; l'historique du segment,
+// ─── Modifié après l'assemblage : de quoi faire refuser la fermeture ? (1.26.06, élargi en 1.27.03) ─────
+// Proposé par checcoconf (Waze Italia, issues GitHub du 12/11 et du 07/12/2026), repris ici.
+// `updatedOn` avance sur TOUTE modification, alors que Waze ne refuse une fermeture que sur un
+// segment que les tuiles ne connaissent pas tel quel : créé ou scindé, nœud changé, jonction
+// déplacée (Wazeopedia, « Map tiles » et « Real time closures »). Un déverrouillage, un nom, une
+// vitesse, un virage, une fermeture posée ou retirée ne changent rien à cela : ce segment n'a pas
+// à attendre l'assemblage suivant. `updatedOn` ne dit pas CE qui a changé ; l'historique du segment,
 // si (API ElementHistory, celle du panneau « Historique » de WME). Format relevé le 12/11/2026 :
 // transactions.objects[] = {date (ms), actionType, objects[{objectType, objectID, actionType,
 // oldValue, newValue}]}, oldValue/newValue ne portant que les champs modifiés ; nextTransaction
-// = page suivante.
-// Rend true seulement si CHAQUE transaction postérieure à l'assemblage n'a touché, sur ce segment,
-// que lockRank. Historique illisible ou incomplet, création/suppression, nœud ou virage dans la
-// même transaction, tout autre champ : false, le segment reste signalé comme avant.
-const _verrouSeul=(avant,apres)=>{
-    if(!avant||!apres||typeof avant!=='object'||typeof apres!=='object') return false;
-    const cles=[...new Set([...Object.keys(avant),...Object.keys(apres)])]
-        .filter(k=>JSON.stringify(avant[k])!==JSON.stringify(apres[k]));
-    return cles.length===1&&cles[0]==='lockRank';
-};
-const _verrouSeulDepuis=async(segId,depuis)=>{
+// = page suivante. Une fermeture y est un objet roadClosure, un virage un nodeConnection.
+// Rend true si AUCUNE transaction postérieure à l'assemblage n'a créé ou supprimé un segment, ni
+// changé la géométrie ou un nœud de celui-ci. Historique illisible ou incomplet, autre type
+// d'objet (nœud…) : false, le segment reste signalé comme avant.
+const _CHAMPS_TUILE=/^geometry$|node/i;
+const _fermableDepuis=async(segId,depuis)=>{
     try{
         const r=await fetch(`${_descartesBase(_wmeEnv())}/app/ElementHistory?objectID=${segId}&objectType=segment`,{credentials:'include'});
         if(!r.ok) throw new Error('HTTP '+r.status);
@@ -8699,12 +8696,14 @@ const _verrouSeulDepuis=async(segId,depuis)=>{
         const recentes=toutes.filter(x=>Number(x.date)>depuis);
         // Page entièrement postérieure à l'assemblage alors qu'il en reste : tout n'a pas été vu.
         if(!recentes.length||(recentes.length===toutes.length&&tx.nextTransaction!=null)) return false;
-        return recentes.every(x=>{
-            const objs=x.objects||[];
-            const lui=objs.filter(o=>o.objectType==='segment'&&Number(o.objectID)===Number(segId));
-            return lui.length>0&&objs.every(o=>o.objectType==='segment')
-                &&lui.every(o=>(o.actionType??x.actionType)==='UPDATE'&&_verrouSeul(o.oldValue,o.newValue));
-        });
+        return recentes.every(x=>(x.objects||[]).every(o=>{
+            if(o.objectType==='roadClosure'||o.objectType==='nodeConnection') return true;
+            if(o.objectType!=='segment'||(o.actionType??x.actionType)!=='UPDATE') return false;
+            if(Number(o.objectID)!==Number(segId)) return true;
+            const avant=o.oldValue||{}, apres=o.newValue||{};
+            return ![...new Set([...Object.keys(avant),...Object.keys(apres)])]
+                .some(k=>_CHAMPS_TUILE.test(k)&&JSON.stringify(avant[k])!==JSON.stringify(apres[k]));
+        }));
     }catch(e){ log(`ElementHistory ${segId}: ${e.message}`); return false; }
 };
 // Segments de `ids` à faire attendre le prochain assemblage (ensemble des ids). Par paquets de 8 :
@@ -8713,13 +8712,14 @@ const _verrouSeulDepuis=async(segId,depuis)=>{
 const _segsRecents=async(ids,lastTB)=>{
     const out=new Set();
     if(!(lastTB>0)) return out;
-    const cand=ids.map(Number).filter(id=>getSegById(id)?.modificationData?.updatedOn>lastTB);
+    // createdOn aussi : un segment créé après l'assemblage et jamais retouché n'a pas forcément d'updatedOn.
+    const cand=ids.map(Number).filter(id=>{ const m=getSegById(id)?.modificationData; return Math.max(m?.updatedOn||0,m?.createdOn||0)>lastTB; });
     for(let i=0;i<cand.length;i+=8){
         const lot=cand.slice(i,i+8);
-        const ok=await Promise.all(lot.map(id=>_verrouSeulDepuis(id,lastTB)));
+        const ok=await Promise.all(lot.map(id=>_fermableDepuis(id,lastTB)));
         lot.forEach((id,k)=>{ if(!ok[k]) out.add(id); });
     }
-    if(cand.length) log(`modifiés après l'assemblage : ${cand.length}, dont verrou seul : ${cand.length-out.size}`);
+    if(cand.length) log(`modifiés après l'assemblage : ${cand.length}, dont sans effet sur les tuiles : ${cand.length-out.size}`);
     return out;
 };
 
