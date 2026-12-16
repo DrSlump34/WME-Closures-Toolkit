@@ -8,7 +8,7 @@
 // @name:he      WME Closures Toolkit
 // @name:it      WME Closures Toolkit
 // @namespace    http://tampermonkey.net/
-// @version      1.28.00
+// @version      1.28.01
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2NCcgaGVpZ2h0PSc2NCcgdmlld0JveD0nMCAtMi41IDY4IDY4Jz48ZGVmcz48Y2xpcFBhdGggaWQ9J2InPjxyZWN0IHg9JzAnIHk9JzEzJyB3aWR0aD0nNjgnIGhlaWdodD0nMTQnIHJ4PSc1Jy8+PC9jbGlwUGF0aD48L2RlZnM+PHJlY3QgeD0nMCcgeT0nMTMnIHdpZHRoPSc2OCcgaGVpZ2h0PScxNCcgcng9JzUnIGZpbGw9JyMyMjInLz48ZyBjbGlwLXBhdGg9J3VybCgjYiknPjxsaW5lIHgxPScxMCcgeTE9JzEzJyB4Mj0nMCcgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPScyNCcgeTE9JzEzJyB4Mj0nMTQnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48bGluZSB4MT0nMzgnIHkxPScxMycgeDI9JzI4JyB5Mj0nMjcnIHN0cm9rZT0nI2U1MzkzNScgc3Ryb2tlLXdpZHRoPSc1Jy8+PGxpbmUgeDE9JzUyJyB5MT0nMTMnIHgyPSc0MicgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPSc2NicgeTE9JzEzJyB4Mj0nNTYnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48L2c+PHJlY3QgeD0nOCcgeT0nMjcnIHdpZHRoPSc4JyBoZWlnaHQ9JzE4JyByeD0nNCcgZmlsbD0nIzIyMicvPjxyZWN0IHg9JzUyJyB5PScyNycgd2lkdGg9JzgnIGhlaWdodD0nMTgnIHJ4PSc0JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nMicgeT0nNDMnIHdpZHRoPScyMCcgaGVpZ2h0PSc3JyByeD0nMy41JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nNDYnIHk9JzQzJyB3aWR0aD0nMjAnIGhlaWdodD0nNycgcng9JzMuNScgZmlsbD0nIzIyMicvPjwvc3ZnPg==
 // @description  Recurring closures for segments and turns: draw or import an area, select from a GPS track, queue and apply in bulk
 // @description:fr Fermetures récurrentes de segments et de virages : tracez ou importez une zone, sélectionnez depuis un tracé GPS, mettez en file et appliquez en lot
@@ -138,7 +138,8 @@ GM_addStyle(`
     --wct-blue:    #2196f3;
     --wct-blue-dk: #1565c0;
     --wct-green:   #2e7d32;   /* 1.28.00 : #43a047 donnait 3,3:1 (blanc dessus, ou vert sur blanc) ; #2e7d32 = 5,1:1 */
-    --wct-red:     #e53935;
+    --wct-red:     #d32f2f;   /* 1.28.01 : #e53935 donnait 4,26:1 (blanc dessus, ou rouge sur blanc) ; #d32f2f = 4,98:1 */
+    --wct-blue-btn: #1976d2;  /* 1.28.01 : fond plein sous texte blanc ; #2196f3 n'y donnait que 3,12:1 ; #1976d2 = 4,6:1 */
     --wct-orange:  #f57c00;
     --wct-grey:    #9e9e9e;
     --wct-warn:    #f9a825;
@@ -298,8 +299,8 @@ GM_addStyle(`
    fond rouge plein pour qu'elle se detache du degrade bleu. Elle n'existe a l'ecran que
    quand une version plus recente est publiee, donc elle n'a pas de place a tenir le
    reste du temps : display:none, et non visibility. */
-.wct-hdr-btn.wct-hdr-maj { background: #e53935; }
-.wct-hdr-btn.wct-hdr-maj:hover { background: #ef5350; }
+.wct-hdr-btn.wct-hdr-maj { background: #d32f2f; }
+.wct-hdr-btn.wct-hdr-maj:hover { background: #b71c1c; }
 /* currentColor : l'icone suit la couleur du bouton, blanche ici et blanche en compact.
    display:block sinon le SVG est traite comme du texte et sa ligne de base le decale
    d'environ 3 px vers le bas dans un bouton de 24. */
@@ -476,12 +477,12 @@ GM_addStyle(`
     transition: filter .15s, transform .1s; white-space: nowrap;
 }
 .wct-btn:active { transform: scale(.97); }
-.wct-btn-primary { background: var(--wct-blue); color: #fff; }
-.wct-btn-primary:hover { filter: brightness(1.1); }
+.wct-btn-primary { background: var(--wct-blue-btn); color: #fff; }
+.wct-btn-primary:hover { filter: brightness(.9); }   /* 1.28.01 : s'éclaircir au survol repassait sous 4,5:1 */
 .wct-btn-success { background: var(--wct-green); color: #fff; }
 .wct-btn-success:hover { filter: brightness(1.1); }
 .wct-btn-danger { background: var(--wct-red); color: #fff; }
-.wct-btn-danger:hover { filter: brightness(1.1); }
+.wct-btn-danger:hover { filter: brightness(.9); }
 .wct-btn-neutral { background: var(--wct-border); color: var(--wct-text); }
 .wct-btn-neutral:hover { filter: brightness(.95); }
 .wct-btn-sm { padding: 0.333em 0.75em; font-size: 0.833em; }
@@ -536,7 +537,7 @@ GM_addStyle(`
     border: 1px solid var(--wct-border); background: #fff; color: var(--wct-text2);
     transition: background .12s, color .12s, border-color .12s;
 }
-.wct-chip.on { background: var(--wct-blue); color: #fff; border-color: var(--wct-blue); }
+.wct-chip.on { background: #e3f2fd; color: #1565c0; border-color: #1565c0; }
 .wct-shortcuts { display: flex; gap: 0.25em; margin-top: 0.25em; }
 .wct-sc {
     flex: 1; padding: 0.083em 0.333em; min-height: 22px; border-radius: 50px;
@@ -659,7 +660,7 @@ GM_addStyle(`
 .wct-badge-recent { background: #fff3e0; color: #e65100; cursor: help; }
 .wct-badge-it   { background: #fce4ec; color: #880e4f; }
 .wct-badge-none { background: #eee; color: #666; }
-.wct-badge-warn { background: #fff8e1; color: #f57c00; cursor: pointer; border: 1px solid #f57c00; }
+.wct-badge-warn { background: #fff8e1; color: #a84e00; cursor: pointer; border: 1px solid #f57c00; }   /* 1.28.01 : #f57c00 = 2,55:1 sur ce fond ; #a84e00 = 5,3:1 (5,05:1 au survol) */
 .wct-badge-warn:hover { background: #fff3cd; }
 
 /* Drop zone */
@@ -885,7 +886,7 @@ GM_addStyle(`
 #wct-zone-badge {
     position: fixed; transform: translate(-50%,-50%);
     width: 22px; height: 22px; border-radius: 50%;
-    background: #e53935; color: #fff; border: 2px solid #fff;
+    background: #d32f2f; color: #fff; border: 2px solid #fff;
     font: 700 13px/18px 'Rubik','Open Sans',sans-serif; text-align: center;
     cursor: pointer; z-index: 9985; box-shadow: 0 1px 4px rgba(0,0,0,.5);
 }
@@ -18596,7 +18597,7 @@ const restoreClosuresLayer = () => {
 
 // `silent` : utilisé par les reconstructions du filet de sécurité, qui logue déjà
 // son propre message (et de façon throttlée) — inutile de doubler chaque incident.
-    // >>> DSX-DOCK 1.0.9 — rangement partagé des boutons de carte des scripts de DrSlump34.
+    // >>> DSX-DOCK 1.0.10 — rangement partagé des boutons de carte des scripts de DrSlump34.
     // Copie IDENTIQUE dans chaque script (source : Projets/DSX-Dock/dsx-dock.js ; contrôle :
     // node Projets/DSX-Dock/verifier-copies.js). Ne pas modifier ici : modifier la source, puis recopier.
     //
@@ -18610,7 +18611,7 @@ const restoreClosuresLayer = () => {
     //  - Le VRAI élément est déplacé, jamais recréé : ses écouteurs suivent.
     //  - Priorité pour rester visible : actif, puis épinglé (📌 dans le panneau), puis ordre fixe (identifiant).
     const dsxDock = (() => {
-        const V = '1.0.9';
+        const V = '1.0.10';
         const cmp = (a, b) => {
             const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
             for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
@@ -18704,6 +18705,14 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) .overlay
 html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) .overlay-buttons-container :is([data-dsx-actif="1"], .actif, .on) > [data-dsx-boite]:not(#dsx-s1):not(#dsx-s2):not(#dsx-s3) { background: rgba(138,180,248,.24) !important; }
 html[wz-theme="dark"]:not([data-wme-studio]) .overlay-buttons-container [data-dsx-boite]:is([data-dsx-actif="1"], .actif, .on, :has(.actif, .on)):not(#dsx-s1):not(#dsx-s2):not(#dsx-s3),
 html[wz-theme="dark"]:not([data-wme-studio]) .overlay-buttons-container :is([data-dsx-actif="1"], .actif, .on) > [data-dsx-boite]:not(#dsx-s1):not(#dsx-s2):not(#dsx-s3) { background: #394457 !important; }
+/* 1.0.10 — Bouton « en cours d'usage » : un ANNEAU en plus du fond teinté. Le fond seul ne se distinguait presque pas
+   (#e3f2fd sur blanc : 1,14:1) ; charte commune des scripts, décision de l'auteur du 15/12/2026. Couleur par thème. */
+html[data-wme-studio], html[wz-theme="dark"] { --dsx-anneau: #1565c0; }
+html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]), html[wz-theme="dark"]:not([data-wme-studio]) { --dsx-anneau: #8ab4f8; }
+html:is([data-wme-studio], [wz-theme="dark"]) .overlay-buttons-container [data-dsx-boite]:is([data-dsx-actif="1"], .actif, .on, :has(.actif, .on)):not(#dsx-s1):not(#dsx-s2):not(#dsx-s3),
+html:is([data-wme-studio], [wz-theme="dark"]) .overlay-buttons-container :is([data-dsx-actif="1"], .actif, .on) > [data-dsx-boite]:not(#dsx-s1):not(#dsx-s2):not(#dsx-s3) { box-shadow: inset 0 0 0 2px var(--dsx-anneau) !important; }
+html[data-wme-studio]:not([data-wme-studio-compact="on"]) .overlay-buttons-container [data-dsx-boite]:is([data-dsx-actif="1"], .actif, .on, :has(.actif, .on)):not(#dsx-s1):not(#dsx-s2):not(#dsx-s3),
+html[data-wme-studio]:not([data-wme-studio-compact="on"]) .overlay-buttons-container :is([data-dsx-actif="1"], .actif, .on) > [data-dsx-boite]:not(#dsx-s1):not(#dsx-s2):not(#dsx-s3) { box-shadow: inset 0 0 0 2px var(--dsx-anneau), var(--wme-studio-shadow, 0 2px 6px rgba(0,0,0,.3)) !important; }
 /* 1.0.7 — Dans le panneau « ⋯ », les icônes sont posées à plat, sans fond ni ombre, quel que soit le script :
    Magic Wand et Data Layers y gardaient leur carré blanc (vu le 12/12/2026). */
 #dsx-panneau [data-dsx-dock]:not(#dsx-s1):not(#dsx-s2), #dsx-panneau [data-dsx-dock]:not(#dsx-s1):not(#dsx-s2) > button { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
@@ -19596,6 +19605,41 @@ const cssSombre = (sheet) => {
                 : neutre && role === 'trait' && t[2] >= 80 ? 2 : -1;
             return st < 0 ? ecrit(h, s, l, c[3]) : `var(--${P}-st${st}, ${ecrit(h, s, l, c[3])})`;
         });
+    // 1.28.01 — garde-fou de contraste, repris de WME BAN Coverage 0.31.13 (remarque des Guillaume, 16/12/2026). Mesuré dans
+    // WME sombre : texte blanc sur jaune (1,07:1), bleu clair sur gris (2,55:1)… Une règle qui pose fond ET texte en couleurs
+    // littérales et que la conversion rend moins lisible qu'en clair (sous 4,5:1 ET sous son contraste d'origine) prend pour
+    // texte, parmi l'original, le converti, le blanc et le gris foncé de WME, celui qui contraste le mieux avec le fond converti.
+    // Un couple déjà faible en clair (blanc sur rouge, 4,26:1) est un choix de dessin : il ne bouge pas.
+    const rgbDe = (m) => {
+        m = String(m || '').trim().replace(/^var\((--[\w-]+)(?:,[^()]*)?\)$/, (x, n) => VARS[n] || x);
+        if (/^#[0-9a-fA-F]{3,8}$/.test(m)) return hex(m);
+        if (m === 'white') return [255, 255, 255, 1];
+        if (m === 'black') return [0, 0, 0, 1];
+        const p = /^rgba?\(([^)]*)\)$/.exec(m);
+        if (!p) return null;
+        const n = p[1].match(/[\d.]+/g).map(Number);
+        return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1];
+    };
+    const tslRgb = (h, s, l) => {
+        s /= 100; l /= 100;
+        const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+        const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        return [f(0) * 255, f(8) * 255, f(4) * 255];
+    };
+    const luminance = ([r, g, b]) => {
+        const v = (x) => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); };
+        return .2126 * v(r) + .7152 * v(g) + .0722 * v(b);
+    };
+    const contraste = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const texteLisible = (st) => {
+        const cb = rgbDe(st.getPropertyValue('background-color') || st.getPropertyValue('background')), cf = rgbDe(st.getPropertyValue('color'));
+        if (!cb || !cf || cb[3] < 1 || cf[3] < 1) return null;
+        const fond = tslRgb(...ROLE.fond(...tsl(cb))), conv2 = tslRgb(...ROLE.texte(...tsl(cf)));
+        const apres = contraste(fond, conv2);
+        if (apres >= 4.5 || apres >= contraste(cb.slice(0, 3), cf.slice(0, 3))) return null;
+        const choix = [cf.slice(0, 3), conv2, [255, 255, 255], [32, 33, 36]].sort((a, b) => contraste(fond, b) - contraste(fond, a))[0];
+        return `rgb(${choix.map(x => Math.round(x)).join(',')})`;
+    };
     const ROLES = {
         color: 'texte', fill: 'texte', 'caret-color': 'texte', 'text-decoration-color': 'texte',
         'background-color': 'fond', 'background-image': 'fond',
@@ -19659,6 +19703,8 @@ const cssSombre = (sheet) => {
                 decl.push(`${p}: ${conv(v, ro)} !important`);
             }
             if (!decl.length) continue;
+            const lisible = texteLisible(r.style);
+            if (lisible) for (let i = 0; i < decl.length; i++) if (/^color:/.test(decl[i])) decl[i] = `color: ${lisible} !important`;
             const sels = coupe(r.selectorText);
             const racine = sels.some(s => /^(:root|html)$/.test(s));
             const autres = sels.filter(s => !/^(:root|html)\b/.test(s));   // les règles « WME Studio » (html:is…) restent à part
