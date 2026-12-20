@@ -8,7 +8,7 @@
 // @name:he      WME Closures Toolkit
 // @name:it      WME Closures Toolkit
 // @namespace    http://tampermonkey.net/
-// @version      1.28.02
+// @version      1.29.03
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2NCcgaGVpZ2h0PSc2NCcgdmlld0JveD0nMCAtMi41IDY4IDY4Jz48ZGVmcz48Y2xpcFBhdGggaWQ9J2InPjxyZWN0IHg9JzAnIHk9JzEzJyB3aWR0aD0nNjgnIGhlaWdodD0nMTQnIHJ4PSc1Jy8+PC9jbGlwUGF0aD48L2RlZnM+PHJlY3QgeD0nMCcgeT0nMTMnIHdpZHRoPSc2OCcgaGVpZ2h0PScxNCcgcng9JzUnIGZpbGw9JyMyMjInLz48ZyBjbGlwLXBhdGg9J3VybCgjYiknPjxsaW5lIHgxPScxMCcgeTE9JzEzJyB4Mj0nMCcgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPScyNCcgeTE9JzEzJyB4Mj0nMTQnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48bGluZSB4MT0nMzgnIHkxPScxMycgeDI9JzI4JyB5Mj0nMjcnIHN0cm9rZT0nI2U1MzkzNScgc3Ryb2tlLXdpZHRoPSc1Jy8+PGxpbmUgeDE9JzUyJyB5MT0nMTMnIHgyPSc0MicgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPSc2NicgeTE9JzEzJyB4Mj0nNTYnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48L2c+PHJlY3QgeD0nOCcgeT0nMjcnIHdpZHRoPSc4JyBoZWlnaHQ9JzE4JyByeD0nNCcgZmlsbD0nIzIyMicvPjxyZWN0IHg9JzUyJyB5PScyNycgd2lkdGg9JzgnIGhlaWdodD0nMTgnIHJ4PSc0JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nMicgeT0nNDMnIHdpZHRoPScyMCcgaGVpZ2h0PSc3JyByeD0nMy41JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nNDYnIHk9JzQzJyB3aWR0aD0nMjAnIGhlaWdodD0nNycgcng9JzMuNScgZmlsbD0nIzIyMicvPjwvc3ZnPg==
 // @description  Recurring closures for segments and turns: draw or import an area, select from a GPS track, queue and apply in bulk
 // @description:fr Fermetures récurrentes de segments et de virages : tracez ou importez une zone, sélectionnez depuis un tracé GPS, mettez en file et appliquez en lot
@@ -103,6 +103,7 @@ let enabled    = true;
 let presets    = [];
 let closeNodes = NODE_CL.none;
 let queue      = [];
+const APPLY_TEST_N = 5;   // « Poser les 5 premières » (MisterLogik, 20/12/2026)
 let lastConfig = null;
 let collapsed  = false;
 // `collapsed` dit que le panneau est replié ; `_collapseVoulu` dit QUI l'a demandé, et la
@@ -957,10 +958,14 @@ GM_addStyle(`
     border-top: 1px solid var(--wct-border);
     background: var(--wct-surface);
     display: flex;
+    /* 1.29.03 : 5 boutons depuis « 5 premières » — à la largeur minimale (OV_W_MIN = 380 px), le
+       dernier sortait de la fenêtre (MESURÉ dans WME : 1 bouton dehors à 400 et 380 px). La barre
+       passe sur 2 rangées au lieu de déborder. */
+    flex-wrap: wrap;
     gap: 5px;
 }
 #wct-action-bar-wrap .wct-btn {
-    flex: 1;
+    flex: 1 1 auto;
     justify-content: center;
     font-size: 0.833em;
     padding: 0.5em 2px;
@@ -2005,6 +2010,10 @@ const D = {
             tipRowDel:'Supprimer cette occurrence',
             // Header badge file
             queueBadge: n => n===1?'1 entrée en file':`${n} entrées en file`,
+            btnApplyTest: n => `🧪 ${n} premières`,
+            tipBtnApplyTest: n => `Publier seulement les ${n} premières entrées de la file, pour vérifier nom, MTE, horaires et dates sur la carte. Celles qui passent entièrement sortent de la file ; « Appliquer » pose ensuite le reste.`,
+            confirmApplyTest: (n,m) => `Publier ${n} fermeture(s) sur la carte Waze ? (les ${m} premières entrées de la file, pour vérifier)`,
+            applyTestRetires: n => `${n} entrée(s) posée(s) en entier, retirée(s) de la file. Vérifiez-les dans WME, puis « Appliquer » pour le reste.`,
             // Tooltip suppression lot
             tipDelBatch:'Supprimer ce lot',
             tipEditLabel:'Modifier le libellé de ce lot',
@@ -2628,6 +2637,10 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' erreur(s)':''} 
             tipRowDel:'Remove this occurrence',
             // Header badge queue
             queueBadge: n => n===1?'1 entry in queue':`${n} entries in queue`,
+            btnApplyTest: n => `🧪 First ${n}`,
+            tipBtnApplyTest: n => `Publish only the first ${n} queued entries, to check name, MTE, times and dates on the map. Those fully applied leave the queue; “Apply” then posts the rest.`,
+            confirmApplyTest: (n,m) => `Publish ${n} closure(s) on the Waze map? (the first ${m} queued entries, as a check)`,
+            applyTestRetires: n => `${n} entry/ies fully applied, removed from the queue. Check them in WME, then “Apply” for the rest.`,
             // Batch delete tooltip
             tipDelBatch:'Remove this batch',
             tipEditLabel:'Edit this batch label',
@@ -3255,6 +3268,10 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'הסר מופע זה',
             // Header badge queue
             queueBadge: n => n===1?'רשומה אחת בתור':`${n} רשומות בתור`,
+            btnApplyTest: n => `🧪 ${n} הראשונות`,
+            tipBtnApplyTest: n => `לפרסם רק את ${n} הרשומות הראשונות בתור, כדי לבדוק שם, MTE, שעות ותאריכים במפה. רשומות שהוחלו במלואן יוצאות מהתור; „החל” מפרסם אחר כך את השאר.`,
+            confirmApplyTest: (n,m) => `לפרסם ${n} חסימות במפת Waze? (${m} הרשומות הראשונות בתור, לבדיקה)`,
+            applyTestRetires: n => `${n} רשומות הוחלו במלואן והוסרו מהתור. בדקו אותן ב-WME, ואז „החל” לשאר.`,
             // Batch delete tooltip
             tipDelBatch:'הסר מנה זו',
             tipEditLabel:'ערוך את תווית המנה',
@@ -3876,6 +3893,10 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'Rimuovi questa occorrenza',
             // Header badge queue
             queueBadge: n => n===1?'1 voce in coda':`${n} voci in coda`,
+            btnApplyTest: n => `🧪 Prime ${n}`,
+            tipBtnApplyTest: n => `Pubblica solo le prime ${n} voci della coda, per controllare nome, MTE, orari e date sulla mappa. Quelle applicate per intero escono dalla coda; « Applica » pubblica poi il resto.`,
+            confirmApplyTest: (n,m) => `Pubblicare ${n} chiusura/e sulla mappa Waze? (le prime ${m} voci della coda, per controllo)`,
+            applyTestRetires: n => `${n} voce/i applicata/e per intero, tolta/e dalla coda. Controllale in WME, poi « Applica » per il resto.`,
             // Batch delete tooltip
             tipDelBatch:'Rimuovi questo lotto',
             tipEditLabel:'Modifica l’etichetta di questo lotto',
@@ -4498,6 +4519,10 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'Diesen Termin entfernen',
             // Badge Warteschlange
             queueBadge: n => n===1?'1 Eintrag in der Warteschlange':`${n} Einträge in der Warteschlange`,
+            btnApplyTest: n => `🧪 Erste ${n}`,
+            tipBtnApplyTest: n => `Nur die ersten ${n} Einträge der Warteschlange veröffentlichen, um Name, MTE, Zeiten und Daten auf der Karte zu prüfen. Vollständig angewendete verlassen die Warteschlange; „Anwenden“ setzt danach den Rest.`,
+            confirmApplyTest: (n,m) => `${n} Sperrung(en) auf der Waze-Karte veröffentlichen? (die ersten ${m} Einträge der Warteschlange, zur Prüfung)`,
+            applyTestRetires: n => `${n} Eintrag/Einträge vollständig angewendet und aus der Warteschlange entfernt. In WME prüfen, dann „Anwenden“ für den Rest.`,
             // Paket l\u00F6schen
             tipDelBatch:'Dieses Paket entfernen',
             tipEditLabel:'Bezeichnung dieses Pakets \u00E4ndern',
@@ -5119,6 +5144,10 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'Eliminar esta ocurrencia',
             // Insignia de la cola
             queueBadge: n => n===1?'1 entrada en cola':`${n} entradas en cola`,
+            btnApplyTest: n => `🧪 Primeras ${n}`,
+            tipBtnApplyTest: n => `Publicar solo las ${n} primeras entradas de la cola, para comprobar nombre, MTE, horarios y fechas en el mapa. Las aplicadas por completo salen de la cola; « Aplicar » publica después el resto.`,
+            confirmApplyTest: (n,m) => `¿Publicar ${n} cierre(s) en el mapa de Waze? (las ${m} primeras entradas de la cola, como prueba)`,
+            applyTestRetires: n => `${n} entrada(s) aplicada(s) por completo, retirada(s) de la cola. Compruébalas en WME y luego « Aplicar » para el resto.`,
             // Eliminar lote
             tipDelBatch:'Eliminar este lote',
             tipEditLabel:'Editar la etiqueta de este lote',
@@ -5740,6 +5769,10 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' error(es)':''} de ${t
             tipRowDel:'Remover esta ocorrência',
             // Selo de fila no cabeçalho
             queueBadge: n => n===1?'1 entrada na fila':`${n} entradas na fila`,
+            btnApplyTest: n => `🧪 Primeiras ${n}`,
+            tipBtnApplyTest: n => `Publicar só as ${n} primeiras entradas da fila, para conferir nome, MTE, horários e datas no mapa. As aplicadas por inteiro saem da fila; “Aplicar” publica depois o resto.`,
+            confirmApplyTest: (n,m) => `Publicar ${n} bloqueio(s) no mapa do Waze? (as ${m} primeiras entradas da fila, como teste)`,
+            applyTestRetires: n => `${n} entrada(s) aplicada(s) por inteiro, retirada(s) da fila. Confira no WME e depois “Aplicar” para o resto.`,
             // Tooltip de exclusão de lote
             tipDelBatch:'Remover este lote',
             tipEditLabel:'Editar o rótulo deste lote',
@@ -6361,6 +6394,10 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' erro(s)':''} em ${tot
             tipRowDel:'Remover esta ocorrência',
             // Header badge queue
             queueBadge: n => n===1?'1 entrada na fila':`${n} entradas na fila`,
+            btnApplyTest: n => `🧪 Primeiras ${n}`,
+            tipBtnApplyTest: n => `Publicar apenas as ${n} primeiras entradas da fila, para verificar nome, MTE, horários e datas no mapa. As aplicadas por inteiro saem da fila; “Aplicar” publica depois o resto.`,
+            confirmApplyTest: (n,m) => `Publicar ${n} corte(s) de via no mapa do Waze? (as ${m} primeiras entradas da fila, como teste)`,
+            applyTestRetires: n => `${n} entrada(s) aplicada(s) por inteiro, retirada(s) da fila. Verifique no WME e depois “Aplicar” para o resto.`,
             // Batch delete tooltip
             tipDelBatch:'Remover este lote',
             tipEditLabel:'Editar a etiqueta deste lote',
@@ -10303,6 +10340,8 @@ const _resetEtatsCartes=()=>{
 const updateActionBtns=()=>{
     const has=queue.length>0;
     ['wct-btn-apply','wct-btn-clear'].forEach(id=>$id(id)?.classList.toggle('wct-btn-dis',!has));
+    // L'essai n'a de sens que s'il reste quelque chose APRÈS les N premières.
+    $id('wct-btn-apply-test')?.classList.toggle('wct-btn-dis',queue.length<=APPLY_TEST_N);
     // Les deux exports ne s'allument que s'il reste VRAIMENT quelque chose a exporter :
     // formats disjoints (AC = segments only, WCT = virages), et lignes supprimees a la
     // main deduites — sinon le bouton restait actif et produisait un fichier vide.
@@ -12112,9 +12151,13 @@ function afficherConfirmation(o,fin){
     // dans la foulée ne publie rien.
     fond.querySelector('.wct-rp').focus();
 }
-const applyQueue=async()=>{
+const applyQueue=async(limite)=>{
     _applyAborted=false;
-    let total=_queueTotalClosures(queue),done=0,failed=0;
+    // « Poser les N premières » (MisterLogik, 20/12/2026) : un essai sur le début de la file
+    // avant de tout poser. La file est figée ici, comme pour l'application complète.
+    const lot=limite>0?queue.slice(0,limite):queue.slice();
+    const posees=[];   // entrées passées ENTIÈREMENT pendant un essai : elles sortent de la file
+    let total=_queueTotalClosures(lot),done=0,failed=0;
     // Replier tous les lots pour libérer de la place pour le log
     document.querySelectorAll('.wct-qcard-body').forEach(b=>b.style.display='none');
     document.querySelectorAll('.wct-qcard-chevron').forEach(c=>c.innerHTML='&#x25B6;');
@@ -12148,7 +12191,14 @@ const applyQueue=async()=>{
     let totManques=0, totErreurs=0, totEcartes=0, totCombles=0;
     const nbPartiels=[], nbEchecs=[];
     const clotureEntree=(idx)=>{
-        const etat=_etatEntree(entryOk,entryManques,entryErreurs);
+        // Stop AVANT la première tentative de l'entrée : rien n'a été fait, pas d'état (comme
+        // les entrées jamais atteintes) — ni ✅, ni ⚠️. Elle reste dans la file.
+        if(_applyAborted && !entryOk && !entryManques && !entryErreurs){ _setEtatCarte(idx,null,''); entreeClose=true; return; }
+        let etat=_etatEntree(entryOk,entryManques,entryErreurs);
+        // 1.29.01 (audit) : une entrée clôturée APRÈS un Stop n'a peut-être pas tout posé (ses
+        // occurrences jamais tentées ne sont comptées nulle part). Jamais ✅ : partielle, donc
+        // elle RESTE dans la file de l'essai au lieu d'en sortir avec des fermetures perdues.
+        if(etat==='ok' && _applyAborted) etat='partiel';
         if(etat==='echec') nbEchecs.push(idx);
         else if(etat==='partiel') nbPartiels.push(idx);
         // ⚠️ Clés écrites EN CLAIR, jamais composées ('tipEtat'+etat) : une clé construite
@@ -12157,6 +12207,7 @@ const applyQueue=async()=>{
         // entier pendant des mois.
         const tip = etat==='ok' ? t('tipEtatOk') : etat==='partiel' ? t('tipEtatPartiel') : t('tipEtatEchec');
         _setEtatCarte(idx, etat, tip);
+        if(limite>0 && etat==='ok' && lot[idx]) posees.push(lot[idx]);
         entryOk=0; entryManques=0; entryErreurs=0;
         entreeClose=true;
     };
@@ -12165,12 +12216,12 @@ const applyQueue=async()=>{
     let idxCourant=-1, entreeClose=true;
     // Lots issus du mode balayage : recadrage de la carte + pause assistée entre chaque.
     let lotNo=0;
-    const totalLots=queue.filter(e=>e.source==='sweep'&&e.lotBbox).length;
+    const totalLots=lot.filter(e=>e.source==='sweep'&&e.lotBbox).length;
     try{
         // ⚠️ La file est FIGÉE au départ : une entrée ajoutée pendant l'application (Valider,
         // import) attend le prochain Appliquer, au lieu d'être écrite sans avoir été confirmée.
         // Les suppressions sont refusées tant que l'application tourne (audit du 25/09/2026).
-        for(const [idxEntree,e] of queue.slice().entries()){
+        for(const [idxEntree,e] of lot.entries()){
             if(_applyAborted) break;
             idxCourant=idxEntree;
             // L'entrée s'annonce AVANT de commencer : sur une file longue, savoir laquelle
@@ -12259,6 +12310,14 @@ const applyQueue=async()=>{
                 for(let ci=0;ci<e.closures.length;ci++){
                     if(_applyAborted) break;
                     const cl=e.closures[ci];
+                    // 1.29.01 (audit) : un virage du fichier qui ne se retrouve plus est MANQUÉ, pas
+                    // oublié — sinon l'entrée passait ✅ et l'essai la retirait de la file.
+                    // Un virage dont la ligne a été supprimée à la main n'était pas demandé : pas manqué.
+                    const perdus=(e.turnMeta||[]).filter(tm=>!resolus.some(r=>r.orig===tm.id) && !exclT.has(`${tm.id}:${ci}`)).length;
+                    if(perdus){
+                        failed+=perdus; totManques+=perdus; entryManques+=perdus; upd(done+failed+totEcartes);
+                        logApply(TARGET_ICON.turn+' '+t('turnResolveFail',e.turnSegId,e.turnNodeId),'partiel');
+                    }
                     const ids=resolus.filter(x=>!exclT.has(`${x.orig}:${ci}`)).map(x=>x.id);
                     if(!ids.length) continue;
                     await waitMapLoaded();
@@ -12422,7 +12481,16 @@ const applyQueue=async()=>{
         // serait faux, et un blanc se lit correctement comme « pas traité ».
     }
     setTimeout(()=>{if(pbw)pbw.style.display='none';if(pbt)pbt.textContent='';},2000);
-    showToast(_applyAborted?t('applyStopped',done,failed):t('applyDone',done,failed,total),4000,failed||_applyAborted?'#f57c00':'#43a047');
+    const msgFin=_applyAborted?t('applyStopped',done,failed):t('applyDone',done,failed,total), couleurFin=failed||_applyAborted?'#f57c00':'#43a047';
+    // Essai : ce qui est posé en entier quitte la file, sinon « Appliquer » le reposerait
+    // (WCT ne sait pas supprimer une fermeture). Partiel ou échec : l'entrée reste, avec son état.
+    // 1.29.01 (audit) : UN seul toast — le second remplaçait le premier, et un orange (échec, Stop)
+    // devenait vert. Les deux messages sont réunis, dans la couleur du bilan.
+    if(limite>0 && posees.length){
+        posees.forEach(x=>{ const i=queue.indexOf(x); if(i>=0) queue.splice(i,1); });
+        renderQueue();
+        showToast(msgFin+' '+t('applyTestRetires',posees.length),7000,couleurFin);
+    } else showToast(msgFin,4000,couleurFin);
 };
 // Nombre de lignes REELLEMENT exportables d'une entree : cibles x occurrences, hors
 // lignes supprimees a la main. Une entree dont tout a ete supprime ne doit plus rien
@@ -16811,6 +16879,7 @@ const buildOverlay=()=>{
     <!-- Boutons fixes hors scroll -->
     <div id="wct-action-bar-wrap">
         <button class="wct-btn wct-btn-success wct-btn-dis" id="wct-btn-apply" title="${t('tipBtnApply')}">${t('btnApply')}</button>
+        <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-apply-test" title="${t('tipBtnApplyTest',APPLY_TEST_N)}">${t('btnApplyTest',APPLY_TEST_N)}</button>
         <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-export" title="${t('btnCsvAcTip')}">${t('btnCsvAc')}</button>
         <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-export-turn" title="${t('btnCsvTurnTip')}">${t('btnCsvTurn')}</button>
         <button class="wct-btn wct-btn-danger wct-btn-dis" id="wct-btn-clear" title="${t('tipBtnClear')}">${t('btnClear')}</button>
@@ -18060,7 +18129,7 @@ const connectOverlay=ov=>{
         // Idem pour la zone tracee : la file videe, elle ne decrit plus rien.
         renderPolyBanner(); refreshCfgGate();   // idem : seule la désélection sur la carte l'efface
     });
-    $id('wct-btn-apply')?.addEventListener('click',async()=>{
+    const lancerApplication=async(limite)=>{
         // ⚠️ GARDE CONTRE LE DOUBLE CLIC. Sans elle, un second clic pendant une application
         // en cours repart de l'entree 1 et ECRIT TOUT UNE SECONDE FOIS — et rien, dans WCT
         // comme dans le SDK, ne sait supprimer une fermeture. Le cas n'est pas theorique :
@@ -18081,12 +18150,17 @@ const connectOverlay=ov=>{
         // Acte identifiable (doctrine France § 3.3) : une entrée SANS MOTIF est SIGNALÉE, pas bloquée
         // (arbitrage de l'auteur du 11/10/2026). Le MTE n'est jamais exigé, et le message n'en parle
         // pas ; une entrée rattachée à un MTE n'est pas signalée, l'événement tenant lieu d'acte.
-        const sansActe=queue.filter(e=>!e.config?.mteId && !String(e.config?.reason||'').trim()).length;
+        const cible=limite>0?queue.slice(0,limite):queue;
+        const sansActe=cible.filter(e=>!e.config?.mteId && !String(e.config?.reason||'').trim()).length;
         // Une seule fenêtre : la confirmation, qui porte le rappel de responsabilité tant qu'il n'est pas
         // accepté (banc:rappel). Refus : rien n'est publié.
-        if(!await confirmerPublication(t('confirmApply',_queueTotalClosures(queue),queue.length),sansActe?t('confirmApplySansActe',sansActe).trim():''))return;
-        await applyQueue();
-    });
+        const question=limite>0?t('confirmApplyTest',_queueTotalClosures(cible),cible.length):t('confirmApply',_queueTotalClosures(cible),cible.length);
+        if(!await confirmerPublication(question,sansActe?t('confirmApplySansActe',sansActe).trim():''))return;
+        await applyQueue(limite);
+    };
+    $id('wct-btn-apply')?.addEventListener('click',()=>lancerApplication(0));
+    $id('wct-btn-apply-test')?.addEventListener('click',()=>{ if(queue.length>APPLY_TEST_N) lancerApplication(APPLY_TEST_N); });
+
     $id('wct-btn-stop')?.addEventListener('click',()=>{ requestApplyAbort(); });
     // Échap = secours clavier : atteint l'interruption même si un masque WME (« Enregistrement… »)
     // recouvre le bouton pendant les sauvegardes en chaîne.
