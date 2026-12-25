@@ -8,7 +8,7 @@
 // @name:he      WME Closures Toolkit
 // @name:it      WME Closures Toolkit
 // @namespace    http://tampermonkey.net/
-// @version      1.29.03
+// @version      1.30.00
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2NCcgaGVpZ2h0PSc2NCcgdmlld0JveD0nMCAtMi41IDY4IDY4Jz48ZGVmcz48Y2xpcFBhdGggaWQ9J2InPjxyZWN0IHg9JzAnIHk9JzEzJyB3aWR0aD0nNjgnIGhlaWdodD0nMTQnIHJ4PSc1Jy8+PC9jbGlwUGF0aD48L2RlZnM+PHJlY3QgeD0nMCcgeT0nMTMnIHdpZHRoPSc2OCcgaGVpZ2h0PScxNCcgcng9JzUnIGZpbGw9JyMyMjInLz48ZyBjbGlwLXBhdGg9J3VybCgjYiknPjxsaW5lIHgxPScxMCcgeTE9JzEzJyB4Mj0nMCcgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPScyNCcgeTE9JzEzJyB4Mj0nMTQnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48bGluZSB4MT0nMzgnIHkxPScxMycgeDI9JzI4JyB5Mj0nMjcnIHN0cm9rZT0nI2U1MzkzNScgc3Ryb2tlLXdpZHRoPSc1Jy8+PGxpbmUgeDE9JzUyJyB5MT0nMTMnIHgyPSc0MicgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPSc2NicgeTE9JzEzJyB4Mj0nNTYnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48L2c+PHJlY3QgeD0nOCcgeT0nMjcnIHdpZHRoPSc4JyBoZWlnaHQ9JzE4JyByeD0nNCcgZmlsbD0nIzIyMicvPjxyZWN0IHg9JzUyJyB5PScyNycgd2lkdGg9JzgnIGhlaWdodD0nMTgnIHJ4PSc0JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nMicgeT0nNDMnIHdpZHRoPScyMCcgaGVpZ2h0PSc3JyByeD0nMy41JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nNDYnIHk9JzQzJyB3aWR0aD0nMjAnIGhlaWdodD0nNycgcng9JzMuNScgZmlsbD0nIzIyMicvPjwvc3ZnPg==
 // @description  Recurring closures for segments and turns: draw or import an area, select from a GPS track, queue and apply in bulk
 // @description:fr Fermetures récurrentes de segments et de virages : tracez ou importez une zone, sélectionnez depuis un tracé GPS, mettez en file et appliquez en lot
@@ -855,6 +855,19 @@ GM_addStyle(`
 }
 #wct-zone-panel .wct-zp-head { font-weight: 700; margin-bottom: 6px; }
 #wct-zone-panel .wct-zp-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+#wct-zone-panel .wct-ent-r { display: flex; gap: 4px 16px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+#wct-zone-panel .wct-ent-r label { display: flex; gap: 6px; align-items: center; }
+#wct-zone-panel .wct-ent-r input, #wct-zone-panel .wct-ent-l input { margin: 0; flex: 0 0 auto; }
+#wct-zone-panel .wct-ent-r select { width: auto; }
+#wct-zone-panel .wct-ent-liste { max-height: 28vh; overflow-y: auto; margin-bottom: 8px; border-block: 1px solid var(--wct-border); }
+#wct-zone-panel .wct-ent-l { display: flex; align-items: center; gap: 8px; padding: 3px 2px; }
+#wct-zone-panel .wct-ent-l + .wct-ent-l { border-top: 1px solid var(--wct-border); }
+#wct-zone-panel .wct-ent-l label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#wct-zone-panel .wct-ent-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#wct-zone-panel .wct-ent-t { flex: 0 0 auto; font-size: 11px; opacity: .8; }
+#wct-zone-panel .wct-ent-h { flex: 0 0 auto; font-size: 11px; }
+#wct-zone-panel .wct-ent-a { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; line-height: 1.35; }
+#wct-zone-panel .wct-ent-a span { flex: 1; }
 #wct-zone-panel .wct-zp-hint { margin-top: 6px; font-size: 11px; opacity: .75; line-height: 1.35; }
 /* ⚠️⚠️ NE JAMAIS POSITIONNER #wct-zone-poignees. Une propriete position (fixed ou
    absolute) cree un CONTEXTE D'EMPILEMENT : les poignees s'y retrouvent enfermees, leur
@@ -2126,16 +2139,49 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' erreur(s)':''} 
             tipZoneMilieu:'Cliquer pour insérer un sommet ici',
             zoneEditMin:'Un polygone garde au moins trois sommets.',
             zoneEditKo:'Édition impossible : aucun contour à reprendre.',
-            zoneSelQuestion:'Sélectionner les segments à l’intérieur ?',
-            zoneSelAide:'Sans sélection, la zone reste affichée et exportable : vous pourrez la lancer plus tard.',
-            zoneBtnSelOui:'🧲 Oui, sélectionner',
+            zoneSelQuestion:'Que voulez-vous fermer ?',
+            zoneSelAide:'Entrées seulement : on ne peut plus entrer, les sorties restent ouvertes. La zone seule reste affichée et exportable.',
+            zoneBtnEntrees:'⛔ Les entrées seulement',
+            tipZoneBtnEntrees:'Fermer les routes qui mènent dans la zone, dans le seul sens entrant : les sorties restent ouvertes',
+            entTitre:n => `Entrées de la zone : ${n}`,
+            entResume:'Fermées vers l’intérieur seulement. Décochez celles à laisser ouvertes.',
+            entAutoroute:'Laisser l’autoroute ouverte',
+            tipEntAutoroute:'L’autoroute n’est pas coupée : ce sont ses bretelles de sortie vers la zone qui se ferment',
+            entBord:'Bord',
+            tipEntBord:'Un carrefour à moins de cette distance du contour compte comme extérieur : une route qui longe la limite reste ouverte',
+            entTraverse:n => `${n} route(s) traversent la zone sans carrefour à l’intérieur : non fermées.`,
+            entSansSortie:n => `${n} carrefour(s) de la zone n’auraient plus aucune sortie.`,
+            entRouvrir:l => `Laisser ouverte : ${l}`,
+            tipEntRouvrir:'Décocher cette entrée : elle rend une sortie aux carrefours signalés, mais on pourra aussi entrer par là',
+            entTypes:n => `${n} entrée(s) laissées ouvertes : leur type de route est décoché (🛣️ Types).`,
+            entHors:d => `${d} hors zone`,
+            tipEntHors:'Une fermeture porte sur le segment entier : cette longueur, hors de la zone, sera fermée aussi dans ce sens',
+            entSansNom:'Sans nom',
+            entSelect:n => `🧲 Sélectionner ${n} entrée(s)`,
+            tipEntSelect:'Charger ces segments, puis régler la fermeture',
+            entAucune:'Aucune route n’entre dans cette zone.',
+            entBanner:n => `⛔ Entrées de la zone : ${n} segment(s)`,
+            entSens:'→ vers la zone',
+            tipEntSens:'Chaque segment est fermé dans le seul sens qui mène dans la zone',
+            entSensImpose:'Réglé par la zone : chaque entrée est fermée dans le seul sens entrant, nœuds ouverts',
+            entVoir:'Voir sur la carte',
+            entApiKo:'Inventaire indisponible : les entrées ne peuvent pas être calculées. Réessayez.',
+            entHorsListe:n => `${n} segment(s) ajoutés à la main ignorés : seules les entrées de la zone sont mises en file.`,
+            entRetour:'↩️ Retour',
+            tipEntRetour:'Revenir au choix précédent ; vos cases et réglages sont gardés',
+            entAuBord:n => `${n} carrefour(s) de la zone sont trop près de sa limite pour compter : réduisez « Bord ».`,
+            entDabord:'Choisissez d’abord les entrées : 🧲 Sélectionner, dans la liste, puis validez.',
+            entSansSens:'Ces segments ont été choisis comme entrées d’une zone, et leur sens de fermeture est perdu. Désélectionnez-les, puis recommencez.',
+            zoneFinirAvant:'Terminez d’abord la zone en cours : validez-la ou abandonnez-la.',
+            entRelue:'Liste ancienne : la carte vient d’être relue. Vérifiez les entrées, puis sélectionnez.',
+            zoneBtnSelOui:'🧲 Tout l’intérieur',
             tipZoneBtnSelOui:'Inventorier la zone et sélectionner les segments qu’elle contient',
-            zoneBtnSelNon:'Non, la zone seule',
+            zoneBtnSelNon:'Rien, garder la zone',
             tipZoneBtnSelNon:'Garder la zone sans toucher à la sélection : rien ne part sur le réseau',
             zonePoseeToast: n => `✅ Zone posée (${n} sommets). Aucun segment sélectionné.`,
             zonePoseeBanner: n => `✏️ Zone posée : ${n} sommets, aucun segment sélectionné`,
-            zoneBtnSelPlusTard:'🧲 Sélectionner',
-            tipZoneBtnSelPlusTard:'Inventorier maintenant la zone et sélectionner les segments qu’elle contient',
+            zoneBtnSelPlusTard:'🧲 Que fermer ?',
+            tipZoneBtnSelPlusTard:'Choisir : tout l’intérieur de la zone, ou seulement ses entrées',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} segment(s) de ce type dans la zone tracée`,
             tipPolyTypesAll:'Cocher tous les types', tipPolyTypesNone:'Décocher tous les types',
             tipPolyTypesReset:'Revenir au réglage par défaut (tout sauf les voies non carrossables)',
@@ -2753,16 +2799,49 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipZoneMilieu:'Click to insert a corner here',
             zoneEditMin:'A polygon keeps at least three corners.',
             zoneEditKo:'Editing unavailable: no outline to rework.',
-            zoneSelQuestion:'Select the segments inside?',
-            zoneSelAide:'Without a selection the area stays on screen and can still be exported: you can run it later.',
-            zoneBtnSelOui:'🧲 Yes, select them',
+            zoneSelQuestion:'What do you want to close?',
+            zoneSelAide:'Entrances only: nobody can get in, the ways out stay open. The area alone stays on screen and can be exported.',
+            zoneBtnEntrees:'⛔ Entrances only',
+            tipZoneBtnEntrees:'Close the roads leading into the area, in the inbound direction only: the ways out stay open',
+            entTitre:n => `Entrances to the area: ${n}`,
+            entResume:'Closed inbound only. Untick the ones to leave open.',
+            entAutoroute:'Leave the freeway open',
+            tipEntAutoroute:'The freeway is not cut: its exit ramps into the area are closed instead',
+            entBord:'Edge',
+            tipEntBord:'A junction closer than this to the outline counts as outside: a road running along the limit stays open',
+            entTraverse:n => `${n} road(s) cross the area with no junction inside: not closed.`,
+            entSansSortie:n => `${n} junction(s) in the area would have no way out left.`,
+            entRouvrir:l => `Leave open: ${l}`,
+            tipEntRouvrir:'Untick this entrance: it gives the flagged junctions a way out, but traffic can also get in there',
+            entTypes:n => `${n} entrance(s) left open: their road type is unticked (🛣️ Types).`,
+            entHors:d => `${d} outside`,
+            tipEntHors:'A closure covers the whole segment: this length, outside the area, will be closed too in that direction',
+            entSansNom:'No name',
+            entSelect:n => `🧲 Select ${n} entrance(s)`,
+            tipEntSelect:'Load these segments, then set up the closure',
+            entAucune:'No road leads into this area.',
+            entBanner:n => `⛔ Entrances to the area: ${n} segment(s)`,
+            entSens:'→ into the area',
+            tipEntSens:'Each segment is closed only in the direction leading into the area',
+            entSensImpose:'Set by the area: each entrance is closed inbound only, nodes left open',
+            entVoir:'Show on the map',
+            entApiKo:'Survey unavailable: the entrances cannot be worked out. Please try again.',
+            entHorsListe:n => `${n} segment(s) added by hand were ignored: only the entrances to the area are queued.`,
+            entRetour:'↩️ Back',
+            tipEntRetour:'Return to the previous choice; your ticks and settings are kept',
+            entAuBord:n => `${n} junction(s) in the area are too close to its limit to count: lower “Edge”.`,
+            entDabord:'Choose the entrances first: 🧲 Select, in the list, then validate.',
+            entSansSens:'These segments were chosen as entrances of an area, and their closing direction is lost. Deselect them, then start again.',
+            zoneFinirAvant:'Finish the current area first: accept it or discard it.',
+            entRelue:'Old list: the map has just been read again. Check the entrances, then select.',
+            zoneBtnSelOui:'🧲 Everything inside',
             tipZoneBtnSelOui:'Survey the area and select the segments it contains',
-            zoneBtnSelNon:'No, area only',
+            zoneBtnSelNon:'Nothing, keep the area',
             tipZoneBtnSelNon:'Keep the area and leave the selection alone: nothing goes over the network',
             zonePoseeToast: n => `✅ Area set (${n} corners). No segment selected.`,
             zonePoseeBanner: n => `✏️ Area set: ${n} corners, no segment selected`,
-            zoneBtnSelPlusTard:'🧲 Select',
-            tipZoneBtnSelPlusTard:'Survey the area now and select the segments it contains',
+            zoneBtnSelPlusTard:'🧲 What to close?',
+            tipZoneBtnSelPlusTard:'Choose: everything inside the area, or only its entrances',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} segment(s) of this type in the drawn area`,
             tipPolyTypesAll:'Tick every type', tipPolyTypesNone:'Untick every type',
             tipPolyTypesReset:'Back to the default setting (everything but the non-drivable ways)',
@@ -3384,16 +3463,49 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipZoneMilieu:'לחץ כדי להוסיף כאן פינה',
             zoneEditMin:'מצולע שומר על שלוש פינות לפחות.',
             zoneEditKo:'עריכה בלתי אפשרית: אין מתאר לשנות.',
-            zoneSelQuestion:'לבחור את המקטעים שבפנים?',
-            zoneSelAide:'בלי בחירה האזור נשאר מוצג וניתן לייצוא: אפשר להריץ אותה מאוחר יותר.',
-            zoneBtnSelOui:'🧲 כן, לבחור',
+            zoneSelQuestion:'מה ברצונך לחסום?',
+            zoneSelAide:'כניסות בלבד: אי אפשר להיכנס, והיציאות נשארות פתוחות. האזור לבדו נשאר מוצג וניתן לייצוא.',
+            zoneBtnEntrees:'⛔ הכניסות בלבד',
+            tipZoneBtnEntrees:'לחסום את הדרכים המובילות אל האזור, בכיוון הכניסה בלבד: היציאות נשארות פתוחות',
+            entTitre:n => `כניסות לאזור: ${n}`,
+            entResume:'נחסמות בכיוון הכניסה בלבד. בטל את הסימון של אלה שיישארו פתוחות.',
+            entAutoroute:'להשאיר את הכביש המהיר פתוח',
+            tipEntAutoroute:'הכביש המהיר אינו נחסם: נחסמות רמפות היציאה ממנו אל האזור',
+            entBord:'שוליים',
+            tipEntBord:'צומת הקרוב לקו הגבול יותר מהמרחק הזה נחשב מחוץ לאזור: דרך העוברת לאורך הגבול נשארת פתוחה',
+            entTraverse:n => `${n} דרכים חוצות את האזור ללא צומת בתוכו: לא נחסמו.`,
+            entSansSortie:n => `ל-${n} צמתים באזור לא תישאר שום יציאה.`,
+            entRouvrir:l => `להשאיר פתוחה: ${l}`,
+            tipEntRouvrir:'לבטל את הסימון של הכניסה הזו: היא מחזירה יציאה לצמתים שסומנו, אך אפשר יהיה גם להיכנס דרכה',
+            entTypes:n => `${n} כניסות נשארות פתוחות: סוג הדרך שלהן אינו מסומן (🛣️ סוגים).`,
+            entHors:d => `${d} מחוץ לאזור`,
+            tipEntHors:'חסימה חלה על המקטע כולו: גם אורך זה, מחוץ לאזור, ייחסם בכיוון הזה',
+            entSansNom:'ללא שם',
+            entSelect:n => `🧲 לבחור ${n} כניסות`,
+            tipEntSelect:'לטעון את המקטעים האלה ואז להגדיר את החסימה',
+            entAucune:'אף דרך אינה נכנסת לאזור הזה.',
+            entBanner:n => `⛔ כניסות לאזור: ${n} מקטעים`,
+            entSens:'← אל האזור',
+            tipEntSens:'כל מקטע נחסם רק בכיוון המוביל אל האזור',
+            entSensImpose:'נקבע על ידי האזור: כל כניסה נחסמת בכיוון הכניסה בלבד, והצמתים פתוחים',
+            entVoir:'להציג במפה',
+            entApiKo:'הסריקה אינה זמינה: אי אפשר לחשב את הכניסות. נסה שוב.',
+            entHorsListe:n => `${n} מקטעים שנוספו ידנית לא נכללו: רק הכניסות לאזור נכנסות לתור.`,
+            entRetour:'↩️ חזרה',
+            tipEntRetour:'לחזור לבחירה הקודמת; הסימונים וההגדרות נשמרים',
+            entAuBord:n => `${n} צמתים באזור קרובים מדי לגבול שלו ולכן אינם נספרים: הקטן את „שוליים”.`,
+            entDabord:'בחר קודם את הכניסות: 🧲 לבחור, ברשימה, ואז אשר.',
+            entSansSens:'המקטעים האלה נבחרו ככניסות לאזור, וכיוון הסגירה שלהם אבד. בטל את הבחירה והתחל מחדש.',
+            zoneFinirAvant:'סיים קודם את האזור הנוכחי: אשר אותו או בטל אותו.',
+            entRelue:'הרשימה ישנה: המפה נקראה כעת מחדש. בדוק את הכניסות ואז בחר.',
+            zoneBtnSelOui:'🧲 כל מה שבפנים',
             tipZoneBtnSelOui:'לסרוק את האזור ולבחור את המקטעים שבתוכו',
-            zoneBtnSelNon:'לא, רק האזור',
+            zoneBtnSelNon:'כלום, לשמור את האזור',
             tipZoneBtnSelNon:'לשמור את האזור בלי לגעת בבחירה: דבר אינו נשלח לרשת',
             zonePoseeToast: n => `✅ האזור הונח (${n} פינות). לא נבחר אף מקטע.`,
             zonePoseeBanner: n => `✏️ האזור הונח: ${n} פינות, לא נבחר אף מקטע`,
-            zoneBtnSelPlusTard:'🧲 לבחור',
-            tipZoneBtnSelPlusTard:'לסרוק עכשיו את האזור ולבחור את המקטעים שבתוכו',
+            zoneBtnSelPlusTard:'🧲 מה לחסום?',
+            tipZoneBtnSelPlusTard:'לבחור: כל מה שבתוך האזור, או רק הכניסות אליו',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} מקטעים מסוג זה באזור המשורטט`,
             tipPolyTypesAll:'סמן את כל הסוגים', tipPolyTypesNone:'בטל את כל הסוגים',
             tipPolyTypesReset:'חזרה לברירת המחדל (הכול פרט לדרכים שאינן נסיעות)',
@@ -4009,16 +4121,49 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipZoneMilieu:'Clicca per inserire qui un vertice',
             zoneEditMin:'Un poligono mantiene almeno tre vertici.',
             zoneEditKo:'Modifica impossibile: nessun contorno da riprendere.',
-            zoneSelQuestion:'Selezionare i segmenti all’interno?',
-            zoneSelAide:'Senza selezione l’area resta visibile ed esportabile: potrai avviarla più tardi.',
-            zoneBtnSelOui:'🧲 Sì, seleziona',
+            zoneSelQuestion:'Che cosa vuoi chiudere?',
+            zoneSelAide:'Solo ingressi: non si può più entrare, le uscite restano aperte. L’area da sola resta visibile ed esportabile.',
+            zoneBtnEntrees:'⛔ Solo gli ingressi',
+            tipZoneBtnEntrees:'Chiudere le strade che portano nell’area, solo in entrata: le uscite restano aperte',
+            entTitre:n => `Ingressi dell’area: ${n}`,
+            entResume:'Chiusi solo in entrata. Togli la spunta a quelli da lasciare aperti.',
+            entAutoroute:'Lascia aperta l’autostrada',
+            tipEntAutoroute:'L’autostrada non viene interrotta: si chiudono le sue rampe di uscita verso l’area',
+            entBord:'Bordo',
+            tipEntBord:'Un incrocio a meno di questa distanza dal contorno conta come esterno: una strada che costeggia il limite resta aperta',
+            entTraverse:n => `${n} strada/e attraversano l’area senza incroci all’interno: non chiuse.`,
+            entSansSortie:n => `${n} incrocio/i dell’area non avrebbero più uscite.`,
+            entRouvrir:l => `Lascia aperto: ${l}`,
+            tipEntRouvrir:'Togliere la spunta a questo ingresso: ridà un’uscita agli incroci segnalati, ma da lì si potrà anche entrare',
+            entTypes:n => `${n} ingresso/i lasciati aperti: il loro tipo di strada non è spuntato (🛣️ Tipi).`,
+            entHors:d => `${d} fuori area`,
+            tipEntHors:'Una chiusura riguarda il segmento intero: anche questa lunghezza, fuori dall’area, sarà chiusa in quel senso',
+            entSansNom:'Senza nome',
+            entSelect:n => `🧲 Seleziona ${n} ingresso/i`,
+            tipEntSelect:'Caricare questi segmenti, poi impostare la chiusura',
+            entAucune:'Nessuna strada entra in quest’area.',
+            entBanner:n => `⛔ Ingressi dell’area: ${n} segmento/i`,
+            entSens:'→ verso l’area',
+            tipEntSens:'Ogni segmento è chiuso solo nel senso che porta nell’area',
+            entSensImpose:'Impostato dall’area: ogni ingresso è chiuso solo in entrata, nodi aperti',
+            entVoir:'Mostra sulla mappa',
+            entApiKo:'Scansione non disponibile: impossibile calcolare gli ingressi. Riprova.',
+            entHorsListe:n => `${n} segmento/i aggiunti a mano ignorati: in coda vanno solo gli ingressi dell’area.`,
+            entRetour:'↩️ Indietro',
+            tipEntRetour:'Tornare alla scelta precedente; spunte e impostazioni restano',
+            entAuBord:n => `${n} incrocio/i dell’area sono troppo vicini al suo limite per contare: riduci «Bordo».`,
+            entDabord:'Scegli prima gli ingressi: 🧲 Seleziona, nell’elenco, poi convalida.',
+            entSansSens:'Questi segmenti sono stati scelti come ingressi di una zona e il loro senso di chiusura è andato perso. Deselezionali, poi ricomincia.',
+            zoneFinirAvant:'Termina prima la zona in corso: convalidala o abbandonala.',
+            entRelue:'Elenco vecchio: la mappa è stata appena riletta. Controlla gli ingressi, poi seleziona.',
+            zoneBtnSelOui:'🧲 Tutto l’interno',
             tipZoneBtnSelOui:'Analizzare l’area e selezionare i segmenti che contiene',
-            zoneBtnSelNon:'No, solo l’area',
+            zoneBtnSelNon:'Niente, conserva l’area',
             tipZoneBtnSelNon:'Mantenere l’area senza toccare la selezione: nulla parte sulla rete',
             zonePoseeToast: n => `✅ Area posata (${n} vertici). Nessun segmento selezionato.`,
             zonePoseeBanner: n => `✏️ Area posata: ${n} vertici, nessun segmento selezionato`,
-            zoneBtnSelPlusTard:'🧲 Seleziona',
-            tipZoneBtnSelPlusTard:'Analizzare adesso l’area e selezionare i segmenti che contiene',
+            zoneBtnSelPlusTard:'🧲 Che cosa chiudere?',
+            tipZoneBtnSelPlusTard:'Scegliere: tutto l’interno dell’area, o solo i suoi ingressi',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} segmento/i di questo tipo nell’area disegnata`,
             tipPolyTypesAll:'Spunta tutti i tipi', tipPolyTypesNone:'Togli la spunta a tutti i tipi',
             tipPolyTypesReset:'Torna all’impostazione predefinita (tutto tranne le vie non percorribili)',
@@ -4635,16 +4780,49 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipZoneMilieu:'Klicken, um hier einen Eckpunkt einzufügen',
             zoneEditMin:'Ein Polygon behält mindestens drei Eckpunkte.',
             zoneEditKo:'Bearbeiten nicht möglich: kein Umriss vorhanden.',
-            zoneSelQuestion:'Die Segmente darin auswählen?',
-            zoneSelAide:'Ohne Auswahl bleibt der Bereich sichtbar und exportierbar: du kannst sie später starten.',
-            zoneBtnSelOui:'🧲 Ja, auswählen',
+            zoneSelQuestion:'Was möchtest du sperren?',
+            zoneSelAide:'Nur Zufahrten: Niemand kommt mehr hinein, die Ausfahrten bleiben offen. Der Bereich allein bleibt sichtbar und exportierbar.',
+            zoneBtnEntrees:'⛔ Nur die Zufahrten',
+            tipZoneBtnEntrees:'Die Straßen in den Bereich nur in Einfahrtsrichtung sperren: Die Ausfahrten bleiben offen',
+            entTitre:n => `Zufahrten zum Bereich: ${n}`,
+            entResume:'Nur hineinführend gesperrt. Haken bei denen entfernen, die offen bleiben sollen.',
+            entAutoroute:'Autobahn offen lassen',
+            tipEntAutoroute:'Die Autobahn wird nicht unterbrochen: Gesperrt werden ihre Ausfahrten in den Bereich',
+            entBord:'Rand',
+            tipEntBord:'Eine Kreuzung näher als dieser Abstand am Umriss gilt als außerhalb: Eine Straße entlang der Grenze bleibt offen',
+            entTraverse:n => `${n} Straße(n) durchqueren den Bereich ohne Kreuzung darin: nicht gesperrt.`,
+            entSansSortie:n => `${n} Kreuzung(en) im Bereich hätten keine Ausfahrt mehr.`,
+            entRouvrir:l => `Offen lassen: ${l}`,
+            tipEntRouvrir:'Haken bei dieser Zufahrt entfernen: Die gemeldeten Kreuzungen erhalten eine Ausfahrt, aber man kommt dort auch hinein',
+            entTypes:n => `${n} Zufahrt(en) bleiben offen: Ihr Straßentyp ist abgewählt (🛣️ Typen).`,
+            entHors:d => `${d} außerhalb`,
+            tipEntHors:'Eine Sperrung gilt dem ganzen Segment: Auch diese Länge außerhalb des Bereichs wird in dieser Richtung gesperrt',
+            entSansNom:'Ohne Namen',
+            entSelect:n => `🧲 ${n} Zufahrt(en) auswählen`,
+            tipEntSelect:'Diese Segmente laden, dann die Sperrung einrichten',
+            entAucune:'Keine Straße führt in diesen Bereich.',
+            entBanner:n => `⛔ Zufahrten zum Bereich: ${n} Segment(e)`,
+            entSens:'→ in den Bereich',
+            tipEntSens:'Jedes Segment ist nur in der Richtung gesperrt, die in den Bereich führt',
+            entSensImpose:'Vom Bereich vorgegeben: Jede Zufahrt wird nur hineinführend gesperrt, Knoten offen',
+            entVoir:'Auf der Karte zeigen',
+            entApiKo:'Erfassung nicht verfügbar: Die Zufahrten lassen sich nicht berechnen. Bitte erneut versuchen.',
+            entHorsListe:n => `${n} von Hand hinzugefügte Segment(e) ignoriert: Nur die Zufahrten zum Bereich kommen in die Warteschlange.`,
+            entRetour:'↩️ Zurück',
+            tipEntRetour:'Zur vorherigen Auswahl zurück; Haken und Einstellungen bleiben erhalten',
+            entAuBord:n => `${n} Kreuzung(en) im Bereich liegen zu nah an seiner Grenze, um zu zählen: „Rand“ verringern.`,
+            entDabord:'Wähle zuerst die Zufahrten: 🧲 Auswählen, in der Liste, dann bestätigen.',
+            entSansSens:'Diese Segmente wurden als Zufahrten einer Zone gewählt, ihre Sperrrichtung ist verloren. Hebe die Auswahl auf und beginne neu.',
+            zoneFinirAvant:'Schließe zuerst die aktuelle Zone ab: bestätigen oder verwerfen.',
+            entRelue:'Alte Liste: Die Karte wurde gerade neu gelesen. Prüfe die Zufahrten, dann wähle aus.',
+            zoneBtnSelOui:'🧲 Alles innerhalb',
             tipZoneBtnSelOui:'Den Bereich erfassen und die enthaltenen Segmente auswählen',
-            zoneBtnSelNon:'Nein, nur der Bereich',
+            zoneBtnSelNon:'Nichts, Bereich behalten',
             tipZoneBtnSelNon:'Den Bereich behalten, ohne die Auswahl anzurühren: nichts geht ins Netz',
             zonePoseeToast: n => `✅ Bereich gesetzt (${n} Eckpunkte). Kein Segment ausgewählt.`,
             zonePoseeBanner: n => `✏️ Bereich gesetzt: ${n} Eckpunkte, kein Segment ausgewählt`,
-            zoneBtnSelPlusTard:'🧲 Auswählen',
-            tipZoneBtnSelPlusTard:'Den Bereich jetzt erfassen und die enthaltenen Segmente auswählen',
+            zoneBtnSelPlusTard:'🧲 Was sperren?',
+            tipZoneBtnSelPlusTard:'Wählen: alles im Bereich oder nur seine Zufahrten',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} Segment(e) dieses Typs im gezeichneten Bereich`,
             tipPolyTypesAll:'Alle Typen ankreuzen', tipPolyTypesNone:'Alle Typen abwählen',
             tipPolyTypesReset:'Zurück zur Voreinstellung (alles außer den nicht befahrbaren Wegen)',
@@ -5260,16 +5438,49 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' error(es)':''} de ${t
             tipZoneMilieu:'Haz clic para insertar aquí un vértice',
             zoneEditMin:'Un polígono conserva al menos tres vértices.',
             zoneEditKo:'Edición imposible: no hay ningún contorno que retomar.',
-            zoneSelQuestion:'¿Seleccionar los segmentos del interior?',
-            zoneSelAide:'Sin selección la zona sigue visible y exportable: podrás lanzarla más tarde.',
-            zoneBtnSelOui:'🧲 Sí, seleccionar',
+            zoneSelQuestion:'¿Qué quieres cerrar?',
+            zoneSelAide:'Solo entradas: ya no se puede entrar, las salidas siguen abiertas. La zona sola sigue visible y exportable.',
+            zoneBtnEntrees:'⛔ Solo las entradas',
+            tipZoneBtnEntrees:'Cerrar las vías que llevan a la zona, solo en sentido de entrada: las salidas siguen abiertas',
+            entTitre:n => `Entradas de la zona: ${n}`,
+            entResume:'Cerradas solo hacia el interior. Desmarca las que deban quedar abiertas.',
+            entAutoroute:'Dejar abierta la autopista',
+            tipEntAutoroute:'La autopista no se corta: se cierran sus ramales de salida hacia la zona',
+            entBord:'Borde',
+            tipEntBord:'Un cruce a menos de esta distancia del contorno cuenta como exterior: una vía que bordea el límite sigue abierta',
+            entTraverse:n => `${n} vía(s) atraviesan la zona sin ningún cruce dentro: no se cierran.`,
+            entSansSortie:n => `${n} cruce(s) de la zona se quedarían sin salida.`,
+            entRouvrir:l => `Dejar abierta: ${l}`,
+            tipEntRouvrir:'Desmarcar esta entrada: devuelve una salida a los cruces señalados, pero también se podrá entrar por ahí',
+            entTypes:n => `${n} entrada(s) quedan abiertas: su tipo de vía está desmarcado (🛣️ Tipos).`,
+            entHors:d => `${d} fuera`,
+            tipEntHors:'Un cierre afecta al segmento entero: esta longitud, fuera de la zona, también se cerrará en ese sentido',
+            entSansNom:'Sin nombre',
+            entSelect:n => `🧲 Seleccionar ${n} entrada(s)`,
+            tipEntSelect:'Cargar estos segmentos y después configurar el cierre',
+            entAucune:'Ninguna vía entra en esta zona.',
+            entBanner:n => `⛔ Entradas de la zona: ${n} segmento(s)`,
+            entSens:'→ hacia la zona',
+            tipEntSens:'Cada segmento se cierra solo en el sentido que lleva a la zona',
+            entSensImpose:'Fijado por la zona: cada entrada se cierra solo hacia el interior, con los nodos abiertos',
+            entVoir:'Ver en el mapa',
+            entApiKo:'Rastreo no disponible: no se pueden calcular las entradas. Inténtalo de nuevo.',
+            entHorsListe:n => `${n} segmento(s) añadidos a mano ignorados: solo las entradas de la zona van a la cola.`,
+            entRetour:'↩️ Volver',
+            tipEntRetour:'Volver a la elección anterior; se conservan las casillas y los ajustes',
+            entAuBord:n => `${n} cruce(s) de la zona están demasiado cerca de su límite para contar: reduce «Borde».`,
+            entDabord:'Elige primero las entradas: 🧲 Seleccionar, en la lista, y después valida.',
+            entSansSens:'Estos segmentos se eligieron como entradas de una zona y se ha perdido su sentido de cierre. Deselecciónalos y vuelve a empezar.',
+            zoneFinirAvant:'Termina primero la zona en curso: valídala o abandónala.',
+            entRelue:'Lista antigua: el mapa se acaba de releer. Comprueba las entradas y después selecciona.',
+            zoneBtnSelOui:'🧲 Todo el interior',
             tipZoneBtnSelOui:'Inventariar la zona y seleccionar los segmentos que contiene',
-            zoneBtnSelNon:'No, solo la zona',
+            zoneBtnSelNon:'Nada, conservar la zona',
             tipZoneBtnSelNon:'Conservar la zona sin tocar la selección: nada sale a la red',
             zonePoseeToast: n => `✅ Zona colocada (${n} vértices). Ningún segmento seleccionado.`,
             zonePoseeBanner: n => `✏️ Zona colocada: ${n} vértices, ningún segmento seleccionado`,
-            zoneBtnSelPlusTard:'🧲 Seleccionar',
-            tipZoneBtnSelPlusTard:'Inventariar ahora la zona y seleccionar los segmentos que contiene',
+            zoneBtnSelPlusTard:'🧲 ¿Qué cerrar?',
+            tipZoneBtnSelPlusTard:'Elegir: todo el interior de la zona, o solo sus entradas',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} segmento(s) de este tipo en la zona dibujada`,
             tipPolyTypesAll:'Marcar todos los tipos', tipPolyTypesNone:'Desmarcar todos los tipos',
             tipPolyTypesReset:'Volver al ajuste por defecto (todo salvo las vías no transitables)',
@@ -5885,16 +6096,49 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' erro(s)':''} em ${tot
             tipZoneMilieu:'Clique para inserir um vértice aqui',
             zoneEditMin:'Um polígono mantém pelo menos três vértices.',
             zoneEditKo:'Edição impossível: nenhum contorno para retomar.',
-            zoneSelQuestion:'Selecionar os segmentos de dentro?',
-            zoneSelAide:'Sem seleção a área continua visível e exportável: você pode rodá-la depois.',
-            zoneBtnSelOui:'🧲 Sim, selecionar',
+            zoneSelQuestion:'O que você quer bloquear?',
+            zoneSelAide:'Só entradas: ninguém mais entra, as saídas continuam abertas. A área sozinha continua visível e exportável.',
+            zoneBtnEntrees:'⛔ Só as entradas',
+            tipZoneBtnEntrees:'Bloquear as vias que levam à área, somente no sentido de entrada: as saídas continuam abertas',
+            entTitre:n => `Entradas da área: ${n}`,
+            entResume:'Bloqueadas só para dentro. Desmarque as que devem ficar abertas.',
+            entAutoroute:'Deixar a rodovia aberta',
+            tipEntAutoroute:'A rodovia não é interrompida: são bloqueadas as rampas de saída dela para a área',
+            entBord:'Borda',
+            tipEntBord:'Um cruzamento a menos desta distância do contorno conta como externo: uma via que acompanha o limite continua aberta',
+            entTraverse:n => `${n} via(s) atravessam a área sem cruzamento dentro dela: não bloqueadas.`,
+            entSansSortie:n => `${n} cruzamento(s) da área ficariam sem saída.`,
+            entRouvrir:l => `Deixar aberta: ${l}`,
+            tipEntRouvrir:'Desmarcar esta entrada: ela devolve uma saída aos cruzamentos apontados, mas também será possível entrar por ali',
+            entTypes:n => `${n} entrada(s) deixadas abertas: o tipo de via está desmarcado (🛣️ Tipos).`,
+            entHors:d => `${d} fora`,
+            tipEntHors:'Um bloqueio vale para o segmento inteiro: este comprimento, fora da área, também será bloqueado nesse sentido',
+            entSansNom:'Sem nome',
+            entSelect:n => `🧲 Selecionar ${n} entrada(s)`,
+            tipEntSelect:'Carregar estes segmentos e depois configurar o bloqueio',
+            entAucune:'Nenhuma via entra nesta área.',
+            entBanner:n => `⛔ Entradas da área: ${n} segmento(s)`,
+            entSens:'→ para a área',
+            tipEntSens:'Cada segmento é bloqueado somente no sentido que leva à área',
+            entSensImpose:'Definido pela área: cada entrada é bloqueada só para dentro, com os nós abertos',
+            entVoir:'Ver no mapa',
+            entApiKo:'Varredura indisponível: não é possível calcular as entradas. Tente de novo.',
+            entHorsListe:n => `${n} segmento(s) adicionados à mão ignorados: só as entradas da área vão para a fila.`,
+            entRetour:'↩️ Voltar',
+            tipEntRetour:'Voltar à escolha anterior; suas marcações e ajustes são mantidos',
+            entAuBord:n => `${n} cruzamento(s) da área estão perto demais do limite para contar: reduza “Borda”.`,
+            entDabord:'Escolha primeiro as entradas: 🧲 Selecionar, na lista, e depois valide.',
+            entSansSens:'Estes segmentos foram escolhidos como entradas de uma zona, e o sentido de fechamento deles se perdeu. Desmarque-os e recomece.',
+            zoneFinirAvant:'Termine primeiro a zona em andamento: valide-a ou abandone-a.',
+            entRelue:'Lista antiga: o mapa acabou de ser relido. Confira as entradas e depois selecione.',
+            zoneBtnSelOui:'🧲 Todo o interior',
             tipZoneBtnSelOui:'Levantar a área e selecionar os segmentos que ela contém',
-            zoneBtnSelNon:'Não, só a área',
+            zoneBtnSelNon:'Nada, manter a área',
             tipZoneBtnSelNon:'Manter a área sem mexer na seleção: nada vai para a rede',
             zonePoseeToast: n => `✅ Área definida (${n} vértices). Nenhum segmento selecionado.`,
             zonePoseeBanner: n => `✏️ Área definida: ${n} vértices, nenhum segmento selecionado`,
-            zoneBtnSelPlusTard:'🧲 Selecionar',
-            tipZoneBtnSelPlusTard:'Levantar agora a área e selecionar os segmentos que ela contém',
+            zoneBtnSelPlusTard:'🧲 O que bloquear?',
+            tipZoneBtnSelPlusTard:'Escolher: todo o interior da área, ou apenas suas entradas',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} segmento(s) desse tipo na área desenhada`,
             tipPolyTypesAll:'Marcar todos os tipos', tipPolyTypesNone:'Desmarcar todos os tipos',
             tipPolyTypesReset:'Voltar ao padrão (tudo menos as vias não trafegáveis)',
@@ -6510,16 +6754,49 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' erro(s)':''} em ${tot
             tipZoneMilieu:'Clique para inserir aqui um vértice',
             zoneEditMin:'Um polígono mantém pelo menos três vértices.',
             zoneEditKo:'Edição impossível: nenhum contorno para retomar.',
-            zoneSelQuestion:'Selecionar os segmentos do interior?',
-            zoneSelAide:'Sem seleção a área continua visível e exportável: pode lançá-la mais tarde.',
-            zoneBtnSelOui:'🧲 Sim, selecionar',
+            zoneSelQuestion:'O que pretende cortar?',
+            zoneSelAide:'Só entradas: já não se pode entrar, as saídas continuam abertas. A área sozinha continua visível e exportável.',
+            zoneBtnEntrees:'⛔ Só as entradas',
+            tipZoneBtnEntrees:'Cortar as vias que levam à área, apenas no sentido de entrada: as saídas continuam abertas',
+            entTitre:n => `Entradas da área: ${n}`,
+            entResume:'Cortadas só para dentro. Desmarque as que devem ficar abertas.',
+            entAutoroute:'Deixar a autoestrada aberta',
+            tipEntAutoroute:'A autoestrada não é interrompida: cortam-se os seus ramos de saída para a área',
+            entBord:'Margem',
+            tipEntBord:'Um cruzamento a menos desta distância do contorno conta como exterior: uma via que acompanha o limite continua aberta',
+            entTraverse:n => `${n} via(s) atravessam a área sem cruzamento no interior: não cortadas.`,
+            entSansSortie:n => `${n} cruzamento(s) da área ficariam sem saída.`,
+            entRouvrir:l => `Deixar aberta: ${l}`,
+            tipEntRouvrir:'Desmarcar esta entrada: devolve uma saída aos cruzamentos assinalados, mas também se poderá entrar por aí',
+            entTypes:n => `${n} entrada(s) deixadas abertas: o seu tipo de via está desmarcado (🛣️ Tipos).`,
+            entHors:d => `${d} fora`,
+            tipEntHors:'Um corte abrange o segmento inteiro: este comprimento, fora da área, também será cortado nesse sentido',
+            entSansNom:'Sem nome',
+            entSelect:n => `🧲 Selecionar ${n} entrada(s)`,
+            tipEntSelect:'Carregar estes segmentos e depois configurar o corte',
+            entAucune:'Nenhuma via entra nesta área.',
+            entBanner:n => `⛔ Entradas da área: ${n} segmento(s)`,
+            entSens:'→ para a área',
+            tipEntSens:'Cada segmento é cortado apenas no sentido que leva à área',
+            entSensImpose:'Definido pela área: cada entrada é cortada só para dentro, com os nós abertos',
+            entVoir:'Ver no mapa',
+            entApiKo:'Análise indisponível: não é possível calcular as entradas. Tente novamente.',
+            entHorsListe:n => `${n} segmento(s) acrescentados à mão ignorados: só as entradas da área vão para a fila.`,
+            entRetour:'↩️ Voltar',
+            tipEntRetour:'Voltar à escolha anterior; as marcações e definições mantêm-se',
+            entAuBord:n => `${n} cruzamento(s) da área estão demasiado perto do limite para contar: reduza «Margem».`,
+            entDabord:'Escolha primeiro as entradas: 🧲 Selecionar, na lista, e depois valide.',
+            entSansSens:'Estes segmentos foram escolhidos como entradas de uma zona, e o respetivo sentido de fecho perdeu-se. Desselecione-os e recomece.',
+            zoneFinirAvant:'Termine primeiro a zona em curso: valide-a ou abandone-a.',
+            entRelue:'Lista antiga: o mapa acabou de ser relido. Verifique as entradas e depois selecione.',
+            zoneBtnSelOui:'🧲 Todo o interior',
             tipZoneBtnSelOui:'Levantar a área e selecionar os segmentos que contém',
-            zoneBtnSelNon:'Não, só a área',
+            zoneBtnSelNon:'Nada, manter a área',
             tipZoneBtnSelNon:'Manter a área sem mexer na seleção: nada segue para a rede',
             zonePoseeToast: n => `✅ Área definida (${n} vértices). Nenhum segmento selecionado.`,
             zonePoseeBanner: n => `✏️ Área definida: ${n} vértices, nenhum segmento selecionado`,
-            zoneBtnSelPlusTard:'🧲 Selecionar',
-            tipZoneBtnSelPlusTard:'Levantar agora a área e selecionar os segmentos que contém',
+            zoneBtnSelPlusTard:'🧲 O que cortar?',
+            tipZoneBtnSelPlusTard:'Escolher: todo o interior da área, ou apenas as suas entradas',
             tipPolyTypeRow: (nom,n) => `${nom} — ${n} segmento(s) deste tipo na área desenhada`,
             tipPolyTypesAll:'Marcar todos os tipos', tipPolyTypesNone:'Desmarcar todos os tipos',
             tipPolyTypesReset:'Voltar à predefinição (tudo menos as vias não transitáveis)',
@@ -7563,6 +7840,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Zone</b></td><td>Recharge une zone : coller un WKT, ou choisir un fichier KML. Le format est reconnu tout seul.</td></tr>
             </table>
             <p style="margin-top:6px"><b>Quels segments sont pris ?</b> Ceux dont <b>plus de la moitié de la longueur</b> est à l'intérieur. Un segment qui effleure la zone est écarté ; un segment majoritairement dedans est retenu.</p>
+            <p style="margin-top:6px"><b>⛔ Les entrées seulement.</b> Après ✓ Valider, ce choix ferme chaque route qui franchit la limite dans <b>le seul sens entrant</b> : on n’entre plus, les sorties restent ouvertes. WCT liste les entrées ; 🎯 montre chacune sur la carte, et vous décochez celles à laisser ouvertes. L’autoroute peut rester ouverte : ce sont alors ses bretelles de sortie qui se ferment. Un rond-point coupé par la limite reste ouvert, seules ses sorties vers la zone se ferment. La file et l’export CSV gardent le bon sens de chaque segment. La règle de la moitié ne vaut pas ici. Restent ouvertes, et la liste le dit : les routes qui traversent la zone sans carrefour à l’intérieur et celles d’un type décoché. <b>Bord</b> : un carrefour plus proche de la limite que cette distance compte comme extérieur. Si le réseau ne peut pas être lu en entier, WCT ne donne aucune liste. ⚠️ Il ne lit ni les interdictions de tourner, ni les restrictions, ni les fermetures déjà posées : vérifiez qu’une sortie reste praticable.</p>
             <p style="margin-top:6px">⚠️ <b>La fermeture porte sur le segment ENTIER</b>, pas sur la portion contenue dans la zone : Waze ne sait pas fermer un bout de segment. Un segment retenu à 60 % sera fermé sur toute sa longueur, y compris hors de la zone. Tracez au plus juste, et vérifiez la sélection avant de valider.</p>
             <p style="margin-top:6px"><b>Grandes zones.</b> L'inventaire <b>ne dépend pas du zoom</b> : la carte est interrogée par tuiles, donc rien n'est oublié même très dézoomé. En revanche WME ne garde en mémoire que ce qu'il affiche : la carte se déplace donc vue par vue pour charger les segments (progression, bouton <b>Stop</b> ou touche <b>Échap</b>). La zone part ensuite dans la file <b>en lots</b>, et la carte se recadre sur chacun au moment d'appliquer.</p>
             <p style="margin-top:6px"><i>La zone ne sélectionne que des <b>segments</b> : les fermetures de virage passent par l'onglet 🔀 Virages. Si l'inventaire est indisponible, WCT le signale et se replie sur les segments déjà chargés — il ne rend jamais moins en silence.</i></p>
@@ -7575,6 +7853,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Area</b></td><td>Reloads an area: paste a WKT, or pick a KML file. The format is detected on its own.</td></tr>
             </table>
             <p style="margin-top:6px"><b>Which segments are kept?</b> Those with <b>more than half their length</b> inside. A segment merely grazing the area is left out; one mostly inside is kept.</p>
+            <p style="margin-top:6px"><b>⛔ Entrances only.</b> After ✓ Accept, this choice closes every road crossing the limit in the <b>inbound direction only</b>: traffic can no longer get in, the ways out stay open. WCT lists the entrances; 🎯 shows each one on the map, and you untick those to leave open. The freeway can stay open: its exit ramps are closed instead. A roundabout cut by the limit stays open, only its exits into the area are closed. The queue and the CSV export keep the right direction for each segment. The half-length rule does not apply here. Left open, and the list says so: roads crossing the area with no junction inside, and those of an unticked type. <b>Edge</b>: a junction closer to the limit than this distance counts as outside. If the network cannot be read in full, WCT gives no list. ⚠️ It reads neither turn restrictions, nor road restrictions, nor existing closures: check that a way out remains usable.</p>
             <p style="margin-top:6px">⚠️ <b>The closure covers the WHOLE segment</b>, not the part inside the area: Waze cannot close a piece of a segment. A segment kept at 60 % will be closed over its full length, outside the area included. Draw tightly, and check the selection before validating.</p>
             <p style="margin-top:6px"><b>Large areas.</b> The scan <b>does not depend on zoom</b>: the map is queried tile by tile, so nothing is missed even far out. WME, however, only keeps in memory what it displays: the map therefore moves view by view to load the segments (progress bar, <b>Stop</b> button or <b>Esc</b> key). The area then enters the queue <b>as batches</b>, and the map re-centres on each one when applying.</p>
             <p style="margin-top:6px"><i>An area only selects <b>segments</b>: turn closures go through the 🔀 Turns tab. If the scan is unavailable, WCT says so and falls back on the already-loaded segments — it never returns less in silence.</i></p>
@@ -7587,6 +7866,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ אזור</b></td><td>טוען אזור מחדש: הדבקת WKT, או בחירת קובץ KML. הפורמט מזוהה אוטומטית.</td></tr>
             </table>
             <p style="margin-top:6px"><b>אילו מקטעים נבחרים?</b> אלה שיותר <b>ממחצית אורכם</b> נמצא בפנים. מקטע שרק נוגע באזור מושמט; מקטע שרובו בפנים נשמר.</p>
+            <p style="margin-top:6px"><b>⛔ הכניסות בלבד.</b> אחרי ✓ אישור, הבחירה הזו חוסמת כל דרך החוצה את הגבול <b>בכיוון הכניסה בלבד</b>: אי אפשר להיכנס, והיציאות נשארות פתוחות. WCT מציג את רשימת הכניסות; 🎯 מראה כל אחת במפה, ואפשר לבטל את הסימון של אלה שיישארו פתוחות. הכביש המהיר יכול להישאר פתוח: אז נחסמות רמפות היציאה ממנו. כיכר שהגבול חוצה נשארת פתוחה, ורק היציאות ממנה אל האזור נחסמות. התור וייצוא ה-CSV שומרים על הכיוון הנכון של כל מקטע. כלל מחצית האורך אינו חל כאן. נשארות פתוחות, והרשימה מציינת זאת: דרכים החוצות את האזור ללא צומת בתוכו, ודרכים מסוג שאינו מסומן. <b>שוליים</b>: צומת הקרוב לגבול יותר מהמרחק הזה נחשב מחוץ לאזור. אם אי אפשר לקרוא את כל הרשת, WCT אינו נותן רשימה. ⚠️ הוא אינו קורא איסורי פנייה, הגבלות או חסימות קיימות: ודא שנשארת יציאה שאפשר לנסוע בה.</p>
             <p style="margin-top:6px">⚠️ <b>החסימה חלה על המקטע כולו</b>, ולא על החלק שבתוך האזור: Waze אינו יודע לחסום קטע חלקי. מקטע שנשמר ב-60% ייחסם לכל אורכו, גם מחוץ לאזור. שרטט בדיוק, ובדוק את הבחירה לפני אישור.</p>
             <p style="margin-top:6px"><b>אזורים גדולים.</b> הסריקה <b>אינה תלויה בזום</b>: המפה נסרקת באריחים, ולכן דבר לא נשכח גם בתצוגה רחוקה. אך WME שומר בזיכרון רק את מה שמוצג: המפה נעה אפוא מתצוגה לתצוגה כדי לטעון את המקטעים (סרגל התקדמות, כפתור <b>עצור</b> או מקש <b>Esc</b>). לאחר מכן האזור נכנס לתור <b>במנות</b>, והמפה מתמקדת בכל אחת בעת ההחלה.</p>
             <p style="margin-top:6px"><i>אזור בוחר <b>מקטעים</b> בלבד: חסימות פנייה נעשות בלשונית 🔀 פניות. אם הסריקה אינה זמינה, WCT מודיע על כך ונסוג למקטעים שכבר נטענו — הוא לעולם אינו מחזיר פחות בשקט.</i></p>
@@ -7599,6 +7879,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Area</b></td><td>Ricarica un’area: incolla un WKT, o scegli un file KML. Il formato viene riconosciuto da solo.</td></tr>
             </table>
             <p style="margin-top:6px"><b>Quali segmenti vengono presi?</b> Quelli con <b>più di metà della lunghezza</b> all’interno. Un segmento che sfiora l’area viene escluso; uno per lo più dentro viene tenuto.</p>
+            <p style="margin-top:6px"><b>⛔ Solo gli ingressi.</b> Dopo ✓ Conferma, questa scelta chiude ogni strada che attraversa il limite <b>solo in entrata</b>: non si entra più, le uscite restano aperte. WCT elenca gli ingressi; 🎯 mostra ciascuno sulla mappa, e togli la spunta a quelli da lasciare aperti. L’autostrada può restare aperta: si chiudono allora le sue rampe di uscita. Una rotatoria tagliata dal limite resta aperta, si chiudono solo le sue uscite verso l’area. La coda e l’esportazione CSV conservano il senso giusto di ogni segmento. La regola della metà qui non vale. Restano aperte, e l’elenco lo dice: le strade che attraversano l’area senza incroci all’interno e quelle di un tipo non spuntato. <b>Bordo</b>: un incrocio più vicino al limite di questa distanza conta come esterno. Se la rete non può essere letta per intero, WCT non dà alcun elenco. ⚠️ Non legge divieti di svolta, restrizioni né chiusure già presenti: verifica che un’uscita resti percorribile.</p>
             <p style="margin-top:6px">⚠️ <b>La chiusura riguarda il segmento INTERO</b>, non la porzione dentro l’area: Waze non sa chiudere un pezzo di segmento. Un segmento tenuto al 60 % sarà chiuso per tutta la sua lunghezza, anche fuori dall’area. Disegna con precisione e controlla la selezione prima di convalidare.</p>
             <p style="margin-top:6px"><b>Aree grandi.</b> La scansione <b>non dipende dallo zoom</b>: la mappa viene interrogata a riquadri, quindi non si perde nulla nemmeno molto rimpiccioliti. WME però tiene in memoria solo ciò che mostra: la mappa si sposta vista per vista per caricare i segmenti (barra di avanzamento, pulsante <b>Stop</b> o tasto <b>Esc</b>). L’area entra poi in coda <b>a lotti</b>, e la mappa si ricentra su ciascuno al momento di applicare.</p>
             <p style="margin-top:6px"><i>Un’area seleziona solo <b>segmenti</b>: le chiusure di svolta passano dalla scheda 🔀 Svolte. Se la scansione non è disponibile, WCT lo segnala e ripiega sui segmenti già caricati — non restituisce mai meno in silenzio.</i></p>
@@ -7611,6 +7892,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Bereich</b></td><td>Lädt einen Bereich neu: WKT einfügen oder eine KML-Datei wählen. Das Format wird selbst erkannt.</td></tr>
             </table>
             <p style="margin-top:6px"><b>Welche Segmente werden genommen?</b> Die, deren <b>Länge zu mehr als der Hälfte</b> innen liegt. Ein Segment, das den Bereich nur streift, fällt heraus; ein überwiegend innen liegendes wird behalten.</p>
+            <p style="margin-top:6px"><b>⛔ Nur die Zufahrten.</b> Nach ✓ Übernehmen sperrt diese Wahl jede Straße, die die Grenze quert, <b>nur in Einfahrtsrichtung</b>: Man kommt nicht mehr hinein, die Ausfahrten bleiben offen. WCT listet die Zufahrten auf; 🎯 zeigt jede auf der Karte, und du entfernst den Haken, wo offen bleiben soll. Die Autobahn kann offen bleiben: Dann werden ihre Ausfahrten gesperrt. Ein von der Grenze geschnittener Kreisverkehr bleibt offen, nur seine Ausfahrten in den Bereich werden gesperrt. Warteschlange und CSV-Export behalten für jedes Segment die richtige Richtung. Die Regel der halben Länge gilt hier nicht. Offen bleiben, und die Liste sagt es: Straßen, die den Bereich ohne Kreuzung darin durchqueren, und solche mit abgewähltem Typ. <b>Rand</b>: Eine Kreuzung, die näher als dieser Abstand an der Grenze liegt, gilt als außerhalb. Lässt sich das Netz nicht vollständig lesen, gibt WCT keine Liste aus. ⚠️ Abbiegeverbote, Beschränkungen und bestehende Sperrungen liest WCT nicht: Prüfe, dass eine Ausfahrt befahrbar bleibt.</p>
             <p style="margin-top:6px">⚠️ <b>Die Sperrung gilt dem GANZEN Segment</b>, nicht dem Stück im Bereich: Waze kann kein Teilstück sperren. Ein zu 60 % erfasstes Segment wird auf voller Länge gesperrt, auch außerhalb. Zeichne knapp und prüfe die Auswahl vor dem Bestätigen.</p>
             <p style="margin-top:6px"><b>Große Bereiche.</b> Die Erfassung <b>hängt nicht vom Zoom ab</b>: die Karte wird kachelweise abgefragt, es geht also auch weit herausgezoomt nichts verloren. WME behält jedoch nur im Speicher, was es anzeigt: die Karte wandert daher Ansicht für Ansicht, um die Segmente zu laden (Fortschritt, Knopf <b>Stopp</b> oder Taste <b>Esc</b>). Danach geht der Bereich <b>paketweise</b> in die Warteschlange, und die Karte richtet sich beim Anwenden auf jedes Paket neu aus.</p>
             <p style="margin-top:6px"><i>Ein Bereich wählt nur <b>Segmente</b>: Abbiegersperrungen laufen über den Reiter 🔀 Abbieger. Ist die Erfassung nicht verfügbar, sagt WCT es und weicht auf die bereits geladenen Segmente aus — es liefert nie stillschweigend weniger.</i></p>
@@ -7623,6 +7905,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Zona</b></td><td>Recarga una zona: pega un WKT o elige un archivo KML. El formato se reconoce solo.</td></tr>
             </table>
             <p style="margin-top:6px"><b>¿Qué segmentos entran?</b> Aquellos con <b>más de la mitad de su longitud</b> dentro. Un segmento que solo roza la zona queda fuera; uno mayoritariamente dentro se conserva.</p>
+            <p style="margin-top:6px"><b>⛔ Solo las entradas.</b> Tras ✓ Aceptar, esta opción cierra cada vía que cruza el límite <b>solo en sentido de entrada</b>: ya no se entra, las salidas siguen abiertas. WCT enumera las entradas; 🎯 muestra cada una en el mapa, y desmarcas las que deban quedar abiertas. La autopista puede seguir abierta: entonces se cierran sus ramales de salida. Una rotonda cortada por el límite sigue abierta, solo se cierran sus salidas hacia la zona. La cola y la exportación CSV conservan el sentido correcto de cada segmento. La regla de la mitad no se aplica aquí. Quedan abiertas, y la lista lo dice: las vías que atraviesan la zona sin ningún cruce dentro y las de un tipo desmarcado. <b>Borde</b>: un cruce más cercano al límite que esta distancia cuenta como exterior. Si la red no puede leerse entera, WCT no da ninguna lista. ⚠️ No lee las prohibiciones de giro, ni las restricciones, ni los cierres existentes: comprueba que quede una salida transitable.</p>
             <p style="margin-top:6px">⚠️ <b>El cierre afecta al segmento ENTERO</b>, no al tramo que está dentro de la zona: Waze no sabe cerrar un trozo de segmento. Un segmento tomado al 60 % se cerrará en toda su longitud, también fuera de la zona. Dibuja ajustado y revisa la selección antes de validar.</p>
             <p style="margin-top:6px"><b>Zonas grandes.</b> El rastreo <b>no depende del zoom</b>: el mapa se consulta por teselas, así que no se pierde nada ni muy alejado. Pero WME solo guarda en memoria lo que muestra: el mapa se desplaza vista a vista para cargar los segmentos (progreso, botón <b>Parar</b> o tecla <b>Esc</b>). Después la zona entra en la cola <b>por lotes</b>, y el mapa se recentra en cada uno al aplicar.</p>
             <p style="margin-top:6px"><i>Una zona solo selecciona <b>segmentos</b>: los cierres de giro van por la pestaña 🔀 Giros. Si el rastreo no está disponible, WCT lo avisa y recurre a los segmentos ya cargados — nunca devuelve menos en silencio.</i></p>
@@ -7635,6 +7918,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Área</b></td><td>Recarrega uma área: cole um WKT ou escolha um arquivo KML. O formato é reconhecido sozinho.</td></tr>
             </table>
             <p style="margin-top:6px"><b>Quais segmentos entram?</b> Aqueles com <b>mais da metade do comprimento</b> dentro. Um segmento que apenas encosta na área fica de fora; um majoritariamente dentro é mantido.</p>
+            <p style="margin-top:6px"><b>⛔ Só as entradas.</b> Depois de ✓ Aceitar, esta opção bloqueia cada via que cruza o limite <b>somente no sentido de entrada</b>: não se entra mais, as saídas continuam abertas. O WCT lista as entradas; 🎯 mostra cada uma no mapa, e você desmarca as que devem ficar abertas. A rodovia pode continuar aberta: então são bloqueadas as rampas de saída dela. Uma rotatória cortada pelo limite continua aberta, só as saídas dela para a área são bloqueadas. A fila e a exportação CSV mantêm o sentido certo de cada segmento. A regra da metade não vale aqui. Continuam abertas, e a lista avisa: as vias que atravessam a área sem cruzamento dentro dela e as de um tipo desmarcado. <b>Borda</b>: um cruzamento mais próximo do limite que esta distância conta como externo. Se a rede não puder ser lida por inteiro, o WCT não dá nenhuma lista. ⚠️ Ele não lê proibições de conversão, restrições nem bloqueios existentes: confira se resta uma saída utilizável.</p>
             <p style="margin-top:6px">⚠️ <b>O bloqueio vale para o segmento INTEIRO</b>, não para o trecho dentro da área: o Waze não sabe bloquear um pedaço de segmento. Um segmento pego a 60 % será bloqueado em todo o comprimento, inclusive fora da área. Desenhe justo e confira a seleção antes de validar.</p>
             <p style="margin-top:6px"><b>Áreas grandes.</b> A varredura <b>não depende do zoom</b>: o mapa é consultado por blocos, então nada se perde mesmo bem afastado. Mas o WME só guarda na memória o que exibe: o mapa se desloca vista a vista para carregar os segmentos (progresso, botão <b>Parar</b> ou tecla <b>Esc</b>). Depois a área entra na fila <b>em lotes</b>, e o mapa se recentra em cada um ao aplicar.</p>
             <p style="margin-top:6px"><i>Uma área seleciona apenas <b>segmentos</b>: os bloqueios de conversão passam pela aba 🔀 Conversões. Se a varredura estiver indisponível, o WCT avisa e recorre aos segmentos já carregados — nunca devolve menos em silêncio.</i></p>
@@ -7647,6 +7931,7 @@ const buildHelpHTML = () => {
             <tr><td><b>⬆️ Área</b></td><td>Recarrega uma área: cole um WKT ou escolha um ficheiro KML. O formato é reconhecido sozinho.</td></tr>
             </table>
             <p style="margin-top:6px"><b>Que segmentos entram?</b> Aqueles com <b>mais de metade do comprimento</b> lá dentro. Um segmento que apenas toca a área fica de fora; um maioritariamente dentro é mantido.</p>
+            <p style="margin-top:6px"><b>⛔ Só as entradas.</b> Depois de ✓ Aceitar, esta opção corta cada via que atravessa o limite <b>apenas no sentido de entrada</b>: já não se entra, as saídas continuam abertas. O WCT lista as entradas; 🎯 mostra cada uma no mapa, e desmarca as que devem ficar abertas. A autoestrada pode continuar aberta: cortam-se então os seus ramos de saída. Uma rotunda cortada pelo limite continua aberta, só se cortam as suas saídas para a área. A fila e a exportação CSV mantêm o sentido certo de cada segmento. A regra da metade não se aplica aqui. Continuam abertas, e a lista di-lo: as vias que atravessam a área sem cruzamento no interior e as de um tipo desmarcado. <b>Margem</b>: um cruzamento mais próximo do limite do que esta distância conta como exterior. Se a rede não puder ser lida por inteiro, o WCT não dá nenhuma lista. ⚠️ Não lê proibições de viragem, restrições nem cortes existentes: verifique que resta uma saída transitável.</p>
             <p style="margin-top:6px">⚠️ <b>O corte abrange o segmento INTEIRO</b>, não o troço dentro da área: o Waze não sabe cortar um pedaço de segmento. Um segmento apanhado a 60 % será cortado em todo o comprimento, incluindo fora da área. Desenhe justo e verifique a seleção antes de validar.</p>
             <p style="margin-top:6px"><b>Áreas grandes.</b> A análise <b>não depende do zoom</b>: o mapa é consultado por mosaicos, pelo que nada se perde mesmo muito afastado. Mas o WME só guarda em memória o que mostra: o mapa desloca-se vista a vista para carregar os segmentos (progresso, botão <b>Parar</b> ou tecla <b>Esc</b>). Depois a área entra na fila <b>em lotes</b>, e o mapa recentra-se em cada um ao aplicar.</p>
             <p style="margin-top:6px"><i>Uma área seleciona apenas <b>segmentos</b>: os cortes de viragem passam pelo separador 🔀 Viragens. Se a análise estiver indisponível, o WCT avisa e recorre aos segmentos já carregados — nunca devolve menos em silêncio.</i></p>
@@ -7860,7 +8145,8 @@ const _wmeSelection = async () => {
     try{
         const sl = await sdk.Editing.getSelection();
         _wme.sel = (sl && sl.ids && sl.ids.length) ? sl : { ids:[], objectType:'none' };
-    }catch(e){ _wme.sel = { ids:[], objectType:'none' }; }
+        _wme.selLue = true;
+    }catch(e){ _wme.sel = { ids:[], objectType:'none' }; _wme.selLue = false; }   // vide faute de lecture : ne prouve rien
 };
 const _wmeTout = async () => { await Promise.all([_wmeCarte(), _wmeSelection()]); await _wmeModele(); };
 // Geste isolé du SDK dont on n'attend rien, sinon de savoir qu'il a échoué. Il journalise
@@ -10119,6 +10405,24 @@ const connectTurnsPane = (seg) => {
         showToast(t('tnSent', rows.length), 3000, '#7b1fa2');
     });
 };
+// Sens et nœuds : sans objet pour un virage, et fixés par la zone quand on n'en ferme que les entrées.
+const _griserSens = () => {
+    const ent = _polyZone?.mode === 'entrees';
+    [ $id('wct-direction')?.closest('div'), $id('wct-nodes-wrap') ].forEach(el => {
+        if (!el) return;
+        _grise(el, !!_currentTurns || (ent && el.id === 'wct-nodes-wrap'));   // le sens, lui, est réécrit en clair
+        if (_currentTurns) el.title = t('tnNotApplicable'); else if (ent) el.title = t('entSensImpose'); else el.removeAttribute('title');
+    });
+    // Le menu grisé affichait « Double sens », le contraire de ce qui sera posé : on écrit le vrai sens.
+    const menu = $id('wct-direction'); if (!menu) return;
+    if (!!$id('wct-sens-zone') !== (ent && !_currentTurns)) setTimeout(refreshSmallPreview, 0);   // l'aperçu écrit aussi le sens
+    $id('wct-sens-zone')?.remove();
+    menu.style.display = ent && !_currentTurns ? 'none' : '';
+    if (ent && !_currentTurns) {
+        const d = make('div'); d.id = 'wct-sens-zone'; d.textContent = t('entSens');
+        d.style.cssText = 'padding:8px 0;font-weight:600;'; menu.after(d);
+    }
+};
 // Bandeau de cible dans Configurer. Tant qu'il est present, Valider produit des
 // fermetures de VIRAGE et le champ Direction est masque (sans objet pour un virage).
 const renderTurnBanner = () => {
@@ -10131,12 +10435,7 @@ const renderTurnBanner = () => {
     //  - Noeuds fermes : notion propre au segment, absente de TurnClosures.addClosure ;
     //  - Alerte de sens : sans objet, elle parle des segments.
     // (l'alerte de sens n'existe plus en tant qu'encart : fusionnée dans l'infobulle de « Sens »)
-    [ $id('wct-direction')?.closest('div'), $id('wct-nodes-wrap') ]
-        .forEach(el => {
-            if (!el) return;
-            _grise(el, !!_currentTurns);
-            if (_currentTurns) el.title = t('tnNotApplicable'); else el.removeAttribute('title');
-        });
+    _griserSens();
     // La Source est un champ de fermeture de SEGMENT : renderSourceSel gère seul son
     // grisage, en tenant compte à la fois de la cible et de la capacité.
     renderSourceSel();
@@ -11468,6 +11767,7 @@ const refreshSmallPreview=async()=>{
     const _icon=_isTurn?TARGET_ICON.turn:TARGET_ICON.seg;
     const dirIcon=_isTurn
         ? _currentTurns.turns.map(x=>x.arrow).join('')
+        : _polyZone?.mode==='entrees' ? escHtml(t('entSens'))
         : (dir==='1'?'\u21D2':dir==='2'?'\u21D0':'\u21C4');
     const shown=rc.list.slice(0,PREVIEW_MAX_ROWS);
     const rows=shown.map(cl=>{
@@ -12512,10 +12812,26 @@ const _entryLiveRows=(e)=>{
 };
 // Génère un CSV au format WME Advanced Closures à partir d'un jeu d'entrées de file.
 const CSV_REC_HEADER=',days (1-7; add-rec),hours (hh:mm-hh:mm; add-rec),holidays (skip|none; add-rec),country (ISO; add-rec)';
+// Entrées d'une zone : une ligne ne porte qu'un sens, et à l'import ce sens se lit le long de la
+// chaîne de ses segments ; deux entrées d'un même carrefour, tracées tête-bêche, seraient retournées
+// l'une par l'autre, donc fermées en SORTIE. On regroupe par sens les segments qui ne partagent
+// AUCUN carrefour : sans chaîne, rien n'est retourné (mesuré dans WME le 25/12/2026 : 480 segments
+// disjoints, 0 retourné ; 40 paires tête-bêche, 40 retournées). Nœuds inconnus ⇒ ligne à part.
+const _csvParSens=e=>{
+    if(!e.entrees) return [e];
+    const inv=_inversesDe(e), lignes=[];
+    e.segIds.forEach(sid=>{
+        const dir=String(inv.has(Number(sid))?DIR.BtoA:DIR.AtoB), nd=((e.noeuds||{})[sid]||[]).filter(n=>n!=null);
+        let l=nd.length===2?lignes.find(x=>x.dir===dir&&x.noeuds&&!nd.some(n=>x.noeuds.has(n))):null;
+        if(!l){ l={dir,ids:[],noeuds:nd.length===2?new Set():null}; lignes.push(l); }
+        l.ids.push(sid); if(l.noeuds) nd.forEach(n=>l.noeuds.add(n));
+    });
+    return lignes.map(l=>({...e,entrees:false,segIds:l.ids,config:{...e.config,direction:l.dir}}));
+};
 const _queueToCSV=(entries)=>{
     const center=_wme.centre,zoom=_wme.zoom;
     let csv='header,reason,start date (yyyy-mm-dd hh:mm),end date (yyyy-mm-dd hh:mm),direction (A to B|B to A|TWO WAY),ignore trafic (Yes|No),segment IDs (id1;id2;...),lon/lat (like in a permalink: lon=xxx&lat=yyy),zoom (14 to 22),MTE id (empty cell if not),comment (optional)'+CSV_REC_HEADER+'\n';
-    entries.forEach(e=>{
+    entries.flatMap(_csvParSens).forEach(e=>{
         const dir=DIR_CSV[parseInt(e.config.direction)],it=e.config.ignoretraffic?'Yes':'No';
         const excl=e.excludedRows||new Set();
         // Position PROPRE à l'entrée : c'est sur elle que l'import recadrera la carte avant
@@ -14393,6 +14709,9 @@ const _lotSelect = async (trackId, lotIdx) => {
             _sweepShowText(`<span style="color:var(--wct-red)">${escHtml(t('lotNone'))}</span>`); return;
         }
         await sdk.Editing.setSelection({selection:{ids, objectType:'segment'}});
+        // Un lot de tracé est une autre cible : les entrées d'une zone n'y mêlent pas leur sens.
+        _entIds = null;
+        if(_polyZone?.mode === 'entrees'){ _polyZone = null; _zoneEntrees = null; if(!_polyDraft && !_zoneEdit) _zonePanelHide(); _zoneRefreshLayer(); renderPolyBanner(); }
         await _wmeSelection();
         _currentLot = { trackId, lotIdx };
         lot.segIds = ids;            // mémoriser : débloque le bouton permalien du lot
@@ -14612,6 +14931,157 @@ const _polyInsideFrac = (coords, rings) => {
     return total > 0 ? dedans / total : 0;
 };
 
+// ── Entrées d'une zone : ne fermer que ce qui va DEHORS → DEDANS ──────────────
+// Chaque nœud est classé dedans ou dehors ; une entrée est un segment qui relie les deux,
+// fermé dans le SEUL sens qui mène dedans. Quel que soit le classement, fermer toutes ces
+// entrées empêche d'entrer et laisse sortir : les cas particuliers se règlent donc tous en
+// changeant la classe d'un nœud, jamais en ajoutant ou en retirant un segment à la main.
+//   · nœud à moins de `bord` m du contour ⇒ dehors : une route qui LONGE la limite reste
+//     ouverte, ce sont ses embranchements vers l'intérieur qui se ferment ;
+//   · rond-point coupé par le contour ⇒ dehors en entier : on en ferme les sorties vers la zone ;
+//   · route laissée ouverte (`libres`, l'autoroute) ⇒ ses nœuds sont dehors, ainsi que les
+//     nœuds de bretelle qu'elle seule alimente : on ferme la fin de la bretelle de sortie,
+//     jamais l'autoroute ni un échangeur entre deux autoroutes ;
+//   · poche extérieure qu'on n'atteint qu'en traversant la zone ⇒ dedans : rien à y fermer.
+// `emprise` : rectangle au-delà duquel un nœud est rejoint par le reste du réseau.
+// Fonction PURE, éprouvée par tools/test-entrees.js.
+const ENT_NON_AUTO = [5, 10, 16, 18, 19];   // sentier, piéton, escalier, voie ferrée, piste : aucune voiture
+const ENT_BRETELLE = 4, ENT_AUTOROUTE = 3;
+const _entDistContour = (p, rings) => {
+    const kx = 111320 * Math.cos(p[1] * Math.PI / 180), ky = 110540;
+    let best = Infinity;
+    for(const r of rings) for(let i = 0; i < r.length - 1; i++){
+        const ax = (r[i][0] - p[0]) * kx, ay = (r[i][1] - p[1]) * ky;
+        const dx = (r[i + 1][0] - r[i][0]) * kx, dy = (r[i + 1][1] - r[i][1]) * ky;
+        const l2 = dx * dx + dy * dy;
+        const f = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+        const d = Math.hypot(ax + f * dx, ay + f * dy);
+        if(d < best) best = d;
+    }
+    return best;
+};
+const _entCalculer = (tousSegs, rings, { bord = 0, libres = [], emprise }) => {
+    const auto = tousSegs.filter(s => s.from != null && s.to != null && (s.fwd || s.rev)
+                                   && !ENT_NON_AUTO.includes(s.roadType));
+    const libre = new Set(libres), pos = new Map(), aux = new Map();
+    for(const s of auto){
+        const c = s.geometry.coordinates;
+        pos.set(s.from, c[0]); pos.set(s.to, c[c.length - 1]);
+        for(const n of [s.from, s.to]){ if(!aux.has(n)) aux.set(n, []); aux.get(n).push(s); }
+    }
+    const geoDehors = new Set();
+    for(const [n, p] of pos) if(!_polyPtIn(p[0], p[1], rings) || (bord > 0 && _entDistContour(p, rings) < bord)) geoDehors.add(n);
+    const dehors = new Set(geoDehors), germes = new Set();
+    // Routes laissées ouvertes, puis bretelles en aval, tant qu'aucune autre route ne s'y raccorde.
+    let file = [];
+    for(const s of auto) if(libre.has(s.roadType)) for(const n of [s.from, s.to]) if(!germes.has(n)){ germes.add(n); dehors.add(n); file.push(n); }
+    while(file.length){
+        const n = file.pop();
+        for(const s of aux.get(n)){
+            if(s.roadType !== ENT_BRETELLE) continue;
+            const m = s.from === n && s.fwd ? s.to : s.to === n && s.rev ? s.from : null;
+            if(m == null || germes.has(m)) continue;
+            if(aux.get(m).length < 2 || !aux.get(m).every(x => x.roadType === ENT_BRETELLE || libre.has(x.roadType))) continue;
+            germes.add(m); dehors.add(m); file.push(m);
+        }
+    }
+    // Ronds-points : d'un seul tenant.
+    const rp = new Map();
+    for(const s of auto) if(s.rp != null){ if(!rp.has(s.rp)) rp.set(s.rp, new Set()); rp.get(s.rp).add(s.from).add(s.to); }
+    for(const ns of rp.values()) if([...ns].some(n => dehors.has(n))) ns.forEach(n => dehors.add(n));
+    // Le vrai dehors : ce qu'on rejoint depuis le reste du réseau sans passer par la zone.
+    const vrai = new Set();
+    file = [];
+    for(const n of dehors){
+        const p = pos.get(n);
+        if(germes.has(n) || !emprise || p[0] < emprise.minLon || p[0] > emprise.maxLon || p[1] < emprise.minLat || p[1] > emprise.maxLat){ vrai.add(n); file.push(n); }
+    }
+    while(file.length){
+        const n = file.pop();
+        for(const s of aux.get(n)) for(const m of [s.from === n && s.fwd ? s.to : null, s.to === n && s.rev ? s.from : null])
+            if(m != null && dehors.has(m) && !vrai.has(m)){ vrai.add(m); file.push(m); }
+    }
+    const entrees = [], traversantes = [], seuil = Math.min(Math.max(bord, 30), _entProfondeur(rings) / 2);
+    let autoroute = false;
+    for(const s of auto){
+        const f = vrai.has(s.from), t2 = vrai.has(s.to);
+        if(f && !t2 && s.fwd) entrees.push({ ...s, sens:1 });
+        else if(!f && t2 && s.rev) entrees.push({ ...s, sens:2 });
+        // Traverse la zone sans y avoir de carrefour : aucun sens n'est « entrant ». On le signale.
+        else if(f && t2 && geoDehors.has(s.from) && geoDehors.has(s.to) && _entTraverse(s.geometry.coordinates, rings, seuil)){
+            if(s.roadType === ENT_AUTOROUTE) autoroute = true;
+            if(!libre.has(s.roadType)) traversantes.push(s);
+        }
+    }
+    const dansZone = [...pos].filter(([, p]) => _polyPtIn(p[0], p[1], rings));
+    if(dansZone.some(([n]) => aux.get(n).some(s => s.roadType === ENT_AUTOROUTE))) autoroute = true;
+    return { entrees, traversantes, auto, autoroute, dedans:new Map([...pos].filter(([n]) => !vrai.has(n))),
+             // Dans la zone, mais comptés dehors par la seule marge de bord.
+             auBord:dansZone.filter(([n]) => geoDehors.has(n) && !germes.has(n)).map(([, p]) => p),
+             // Où guetter une sortie perdue : le dedans, et tout carrefour de la zone même compté
+             // dehors (bord, rond-point) ; pas les bretelles d'une route laissée ouverte.
+             suivis:new Map([...pos].filter(([n, p]) => !vrai.has(n) || (!germes.has(n) && _polyPtIn(p[0], p[1], rings)))) };
+};
+// Un tracé entre-t-il vraiment dans la zone ? Échantillonné tous les 10 m : ne regarder que les
+// sommets et les milieux laissait passer une longue ligne droite dont le milieu tombe dehors.
+const _entTraverse = (c, rings, seuil) => {
+    const ky = 110540, kx = 111320 * Math.cos(c[0][1] * Math.PI / 180);
+    for(let i = 1; i < c.length; i++){
+        const [a, b] = [c[i - 1], c[i]], n = Math.min(2000, Math.max(1, Math.ceil(Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) / 10)));
+        for(let k = 0; k <= n; k++){
+            const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n;
+            if(_polyPtIn(x, y, rings) && _entDistContour([x, y], rings) >= seuil) return true;
+        }
+    }
+    return false;
+};
+// Profondeur de la zone (m), estimée sur une grille : une petite zone n'a aucun point à 30 m du bord.
+const _entProfondeur = (rings) => {
+    const bb = _polyBBoxOf(rings), n = 16; let p = 0;
+    for(let i = 0; i <= n; i++) for(let k = 0; k <= n; k++){
+        const x = bb.minLon + (bb.maxLon - bb.minLon) * i / n, y = bb.minLat + (bb.maxLat - bb.minLat) * k / n;
+        if(_polyPtIn(x, y, rings)) p = Math.max(p, _entDistContour([x, y], rings));
+    }
+    return p;
+};
+
+// Carrefours de la zone qui pouvaient rejoindre le reste du réseau et ne le peuvent plus une fois
+// `fermes` (clés « id:sens ») fermés : leur seule sortie passait dehors puis RENTRAIT dans la zone.
+// Rare, mais en évacuation c'est le défaut qu'il ne faut pas taire. Rend { points, rouvrir } :
+// leurs positions, et des entrées (clés) à laisser ouvertes pour leur rendre une sortie, choisies
+// une à une. ⚠️ Peut n'en régler qu'une partie : l'avis se recalcule après le clic et le dit.
+const _entSansSortie = (calc, fermes, emprise) => {
+    const amont = new Map(), loin = new Set();
+    for(const s of calc.auto){
+        const c = s.geometry.coordinates;
+        for(const [n, p] of [[s.from, c[0]], [s.to, c[c.length - 1]]])
+            if(p[0] < emprise.minLon || p[0] > emprise.maxLon || p[1] < emprise.minLat || p[1] > emprise.maxLat) loin.add(n);
+        const lien = (de, vers, cle) => { if(!amont.has(vers)) amont.set(vers, []); amont.get(vers).push([de, cle]); };
+        if(s.fwd) lien(s.from, s.to, s.id + ':1');
+        if(s.rev) lien(s.to, s.from, s.id + ':2');
+    }
+    const sortent = (bloques) => {
+        const vus = new Set(loin), file = [...loin];
+        while(file.length) for(const [de, cle] of amont.get(file.pop()) || [])
+            if(!vus.has(de) && !bloques.has(cle)){ vus.add(de); file.push(de); }
+        return vus;
+    };
+    const avant = sortent(new Set());
+    const perdus = f => { const v = sortent(f); return [...calc.suivis].filter(([n]) => avant.has(n) && !v.has(n)).map(([, p]) => p); };
+    const points = perdus(fermes), rouvrir = [], f = new Set(fermes);
+    for(let reste = points.length; reste; ){
+        let mieux = null;
+        for(const cle of f){
+            const essai = new Set(f); essai.delete(cle);
+            const n = perdus(essai).length;
+            if(n < reste){ reste = n; mieux = cle; if(!n) break; }
+        }
+        if(!mieux) break;
+        f.delete(mieux); rouvrir.push(mieux);
+    }
+    return { points, rouvrir };
+};
+
 // Zone tracée en cours : {rings, bbox, ids:[…]}. Vit en variable et non dans le DOM —
 // même raison que _currentTurns : l'overlay est reconstruit à chaque changement de langue.
 let _polyZone = null;
@@ -14635,14 +15105,17 @@ const _polyTiles = (bb, tileKm) => {
 // Un appel d'inventaire. ⚠️ Le chemin vient de W.Config.paths, JAMAIS écrit en dur
 // (il diffère entre ROW et NA).
 const _polyFetchTile = async (bb) => {
+    const j = await _polyFetchBrut(bb);
+    return (j.segments && j.segments.objects) || j.segments || [];
+};
+const _polyFetchBrut = async (bb) => {
     const base = _featuresPath();
     const url = base + '?bbox=' + [bb.minLon, bb.minLat, bb.maxLon, bb.maxLat].map(v => v.toFixed(6)).join(',')
         + '&language=' + (_lang || 'en') + '&v=2&apiV2=true&roadClosures=false&zoomLevel=17'
         + '&roadTypes=1,2,3,4,5,6,7,8,9,10,15,16,17,18,19,20,22';
     const r = await fetch(url, { credentials: 'include' });
     if(!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json();
-    return (j.segments && j.segments.objects) || j.segments || [];
+    return r.json();
 };
 // Repli quand l'API tombe : ce que le modèle a déjà chargé. Rend beaucoup moins, d'où
 // le message explicite qui l'accompagne — rendre 12 segments au lieu de 300 en silence
@@ -14696,7 +15169,8 @@ const _repliSubiDoitCesser = (e) => !!(e.replie && !e.voulu && e.selection && e.
 // l'application de recadrer avant chaque paquet. Ne visite que les vues qui contiennent
 // réellement un segment manquant — sur une zone à moitié vide (eau, campagne, forêt),
 // c'est ce qui évite des dizaines de recadrages pour rien.
-const _polyLoadAndSelect = async (retenus) => {
+// `entrees` : c'est la liste des entrées qui appelle, le verrou de « Valider » reste posé.
+const _polyLoadAndSelect = async (retenus, entrees = false) => {
     const dansLeModele = () => {
         const set = new Set();
         _wme.segs.forEach((s, id) => set.add(id));
@@ -14708,10 +15182,10 @@ const _polyLoadAndSelect = async (retenus) => {
     // les segments chargés ne se déclencherait jamais.
     const selectionner = async (ids) => {
         if(!ids.length) return [];
-        try { await sdk.Editing.setSelection({ selection: { ids, objectType: 'segment' } }); return ids; }
+        try { await sdk.Editing.setSelection({ selection: { ids, objectType: 'segment' } }); if(!entrees) _entIds = null; return ids; }
         catch(e){
             const dispo = ids.filter(id => getSegById(id));
-            try { if(dispo.length) await sdk.Editing.setSelection({ selection: { ids: dispo, objectType: 'segment' } }); }
+            try { if(dispo.length){ await sdk.Editing.setSelection({ selection: { ids: dispo, objectType: 'segment' } }); if(!entrees) _entIds = null; } }
             catch(e2){ log('poly setSelection: ' + e2.message); return []; }
             return dispo;
         }
@@ -14956,6 +15430,8 @@ const _zoneRefreshLayer = () => {
     else if(_polyDraft)        _zoneDrawLayer(_polyDraft.rings, 'draft');
     else if(_polyZone?.rings)  _zoneDrawLayer(_polyZone.rings, 'valid');
     else                       _zoneClearLayer();
+    if(!_polyZone || _polyDraft || _zoneEdit) _zoneEntrees = null;
+    _entDessiner();
     // La pastille suit le sort du calque : une zone effacée ne laisse rien derrière.
     if(typeof _zoneBadgeRefresh === 'function') _zoneBadgeRefresh();
 };
@@ -15030,7 +15506,7 @@ const _zoneBadgeRefresh = () => {
 // pour ce geste : le bandeau et la pastille appellent tous les deux celui-ci.
 const _zoneEffacerTout = () => {
     _zoneExitEdit(false);
-    _polyZone = null; _polyDraft = null;
+    _polyZone = null; _polyDraft = null; _zoneEntrees = null;
     _zonePanelHide(); _zoneBadgeCacher(); _zoneTipCacher();
     _zoneRefreshLayer();
     _zoneOublierSelection();
@@ -15295,6 +15771,7 @@ const _zonePanelEdition = () => {
     $id('wct-zone-edit-ko')?.addEventListener('click', () => { _zoneExitEdit(false); _zoneArbitrage(); });
 };
 const _zoneArbitrage = () => {
+    _zoneEntrees = null;
     if(!_polyDraft){ _zonePanelHide(); return; }
     const n = _polyDraft.rings[0].length - 1;
     const trous = _polyDraft.rings.length - 1;
@@ -15323,27 +15800,231 @@ const _zoneQuestionSelection = () => {
         '<div class="wct-zp-btns">' +
           '<button type="button" class="wct-btn wct-btn-primary wct-btn-sm" id="wct-zone-sel-oui" title="' +
             escHtml(t('tipZoneBtnSelOui')) + '">' + escHtml(t('zoneBtnSelOui')) + '</button>' +
+          '<button type="button" class="wct-btn wct-btn-sm" id="wct-zone-sel-ent" title="' +
+            escHtml(t('tipZoneBtnEntrees')) + '">' + escHtml(t('zoneBtnEntrees')) + '</button>' +
           '<button type="button" class="wct-btn wct-btn-sm" id="wct-zone-sel-non" title="' +
             escHtml(t('tipZoneBtnSelNon')) + '">' + escHtml(t('zoneBtnSelNon')) + '</button>' +
         '</div>' +
         '<div class="wct-zp-hint">' + escHtml(t('zoneSelAide')) + '</div>');
     $id('wct-zone-sel-oui')?.addEventListener('click', () => _zoneValider(true));
+    $id('wct-zone-sel-ent')?.addEventListener('click', _entLancer);
     $id('wct-zone-sel-non')?.addEventListener('click', () => _zoneValider(false));
 };
 const _zoneAbandon = () => {
     _zoneExitEdit(false);
     _polyDraft = null;
     _zonePanelHide();
+    // La zone d'avant attendait qu'on choisisse ses entrées et sa liste a disparu : zone simple.
+    if(_polyZone?.mode === 'entrees' && !_polyZone.ids.length) _zonePoser(_polyZone.rings);
     _zoneRefreshLayer();
     showToast(t('polyCancelled'), 2000, '#f57c00');
+};
+
+// ── « Les entrées seulement » : inventaire, liste à relire, sélection ─────────
+// Le calcul est _entCalculer (pur). Ici : lire le réseau, montrer CHAQUE entrée avant de rien
+// sélectionner (on ne ferme jamais à l'aveugle), puis passer le relais au parcours ordinaire
+// d'une zone. Le sens de chaque segment vit dans _polyZone.sens et finit dans `inverses`.
+const ENT_MARGE_M = 400;              // couronne lue autour de la zone : d'où viennent les routes
+const ENT_BORDS   = [0, 15, 30, 50];
+const ENT_FRAICHE_MS = 120000;
+const ENT_PERIMEE_MS = 600000;        // au-delà, une liste restée ouverte est relue avant de sélectionner
+const ENT_HORS_M  = 300;              // part hors zone, en mètres, à partir de laquelle on la signale
+const ENT_ORDRE   = [3, 4, 6, 7, 2, 22, 1, 8, 17, 20, 15];
+let _zoneEntrees = null;              // { rings, segs, emprise, bord, autoroute, decoches:Set, calc, liste }
+let _entIds = null;                   // segments sélectionnés PAR la liste : tant qu'ils le restent, ils ne partent qu'avec leur sens
+let _entMemo = null;                  // la dernière liste, gardée : on y revient sans perdre ses cases
+let _entCalque = null;
+const _entMemeZone = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const _entCle = e => e.id + ':' + e.sens;
+const _entVers = (e) => e.sens === 1 ? e.geometry.coordinates : [...e.geometry.coordinates].reverse();
+const _entRetenues = () => _zoneEntrees ? _zoneEntrees.liste.filter(e => !_zoneEntrees.decoches.has(_entCle(e)))
+    : _polyZone?.mode === 'entrees' && _polyZone.ids.length ? _polyZone.tous.filter(e => _polyZone.sens[e.id]) : [];
+// Trait rouge sur le segment, flèche au milieu dans le sens fermé, point là où l'on est arrêté.
+const _entDessiner = () => {
+    try{ if(_entCalque) _entCalque.detruire(); }catch(e){}
+    _entCalque = null;
+    const l = _entRetenues(); if(!l.length) return;
+    const st = { strokeColor:'#d32f2f', strokeWidth:6, strokeOpacity:0.85, fillColor:'#d32f2f', fillOpacity:1, pointRadius:6 };
+    const objets = l.flatMap(e => {
+        const c = _entVers(e), ky = 110540, kx = 111320 * Math.cos(c[0][1] * Math.PI / 180);
+        const lg = c.slice(1).map((p, i) => Math.hypot((p[0] - c[i][0]) * kx, (p[1] - c[i][1]) * ky)), tot = lg.reduce((a, b) => a + b, 0);
+        let i = 0, reste = tot / 2;
+        while(i < lg.length - 1 && reste > lg[i]) reste -= lg[i++];
+        const f = lg[i] ? reste / lg[i] : 0, a = c[i], b = c[i + 1], m = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        const cap = Math.atan2((b[1] - a[1]) * ky, (b[0] - a[0]) * kx), t2 = Math.max(6, Math.min(40, tot * 0.15));
+        const aile = d => [m[0] + t2 * Math.cos(cap + d) / kx, m[1] + t2 * Math.sin(cap + d) / ky];
+        return [{ geometry:{ type:'LineString', coordinates:c }, style:st },
+                { geometry:{ type:'LineString', coordinates:[aile(2.5), m, aile(-2.5)] }, style:st },
+                { geometry:{ type:'Point', coordinates:c[0] }, style:{ ...st, strokeColor:'#ffffff', strokeWidth:2 } }];
+    });
+    try{ _entCalque = creerCoucheWct('WCT_ENTREES'); _entCalque.ajouter(objets); }catch(e){ log('entrées, calque : ' + e.message); }
+};
+const _entLancer = async () => {
+    if(!_polyDraft || _sweepRunning) return;
+    const rings = _polyDraft.rings;
+    // Entrées déjà choisies sur cette zone : on ne les défait qu'une fois le réseau relu.
+    const garde = _polyZone?.mode === 'entrees' && _polyZone.ids.length && _polyZone.rings === rings;
+    if(garde){ _polyDraft = null; _zonePanelHide(); } else _zonePoser(rings);
+    const memo = _entMemo && _entMemeZone(_entMemo.rings, rings) ? _entMemo : null;
+    // Lue à l'instant : on rouvre la liste telle quelle. Au-delà, on relit (la carte a pu changer).
+    if(memo && Date.now() - memo.lue < ENT_FRAICHE_MS){ if(garde) _zonePoser(rings); memo.rings = rings; _zoneEntrees = memo; _entPanneau(); return; }
+    const bb = _polyBBoxOf(rings), dLat = ENT_MARGE_M / 110540, dLon = ENT_MARGE_M / (111320 * Math.cos((bb.minLat + bb.maxLat) / 2 * Math.PI / 180));
+    const lu = { minLon:bb.minLon - dLon, minLat:bb.minLat - dLat, maxLon:bb.maxLon + dLon, maxLat:bb.maxLat + dLat };
+    // Le « reste du réseau » commence aux trois quarts de la couronne lue.
+    const emprise = { minLon:bb.minLon - dLon * .75, minLat:bb.minLat - dLat * .75, maxLon:bb.maxLon + dLon * .75, maxLat:bb.maxLat + dLat * .75 };
+    const tuiles = _polyTiles(lu, POLY_TILE_KM), vus = new Map(), noms = new Map();
+    _sweepRunning = true; _sweepAborted = false;
+    let ko = false;
+    for(let k = 0; k < tuiles.length && !_sweepAborted; k++){
+        _polyShowProgress(t('polyInvent', k + 1, tuiles.length, vus.size), Math.round((k + 1) * 100 / tuiles.length));
+        // ⚠️ Aucun repli sur le modèle : un réseau lu à moitié donnerait une liste d'entrées
+        // incomplète, donc une zone qu'on croit fermée et qui ne l'est pas.
+        try{
+            const j = await _polyFetchBrut(tuiles[k]);
+            ((j.streets && j.streets.objects) || j.streets || []).forEach(x => noms.set(x.id, x.name || ''));
+            ((j.segments && j.segments.objects) || j.segments || []).forEach(x => {
+                if(x && x.id != null && Array.isArray(x.geometry?.coordinates)) vus.set(Number(x.id), {
+                    id:Number(x.id), geometry:x.geometry, roadType:Number(x.roadType), from:x.fromNodeID ?? null, to:x.toNodeID ?? null,
+                    fwd:!!x.fwdDirection, rev:!!x.revDirection, rp:x.junctionID ?? null, rue:x.primaryStreetID, len:Number(x.length) || 0 });
+            });
+        }catch(err){ ko = true; log('entrées, inventaire : ' + err.message); break; }
+    }
+    const stop = _sweepAborted;
+    _sweepRunning = false; _sweepHideFooter();
+    // Zone effacée, reprise, ou autre zone proposée pendant la lecture : la liste ne passe pas par-dessus.
+    if(_polyZone?.rings !== rings || _polyDraft || _zoneEdit){ refreshCfgGate(); return; }
+    if(ko || stop){ refreshCfgGate(); showToast(t(ko ? 'entApiKo' : 'polyCancelled'), ko ? 6000 : 2500, ko ? '#e53935' : '#f57c00'); return; }
+    if(garde) _zonePoser(rings);
+    vus.forEach(x => { x.nom = noms.get(x.rue) || ''; });
+    _zoneEntrees = _entMemo = { rings, segs:[...vus.values()], emprise, lue:Date.now(), bord:memo?.bord ?? 15, autoroute:memo?.autoroute ?? true, decoches:memo?.decoches ?? new Set() };
+    _entPanneau();
+};
+const _entPanneau = () => {
+    const z = _zoneEntrees; if(!z) return;
+    const focus = document.activeElement?.closest?.('#wct-zone-panel') ? document.activeElement.id : '';   // le panneau est reconstruit
+    z.calc = _entCalculer(z.segs, z.rings, { bord:z.bord, libres:z.autoroute ? [ENT_AUTOROUTE] : [], emprise:z.emprise });
+    _polyZone.tous = z.calc.entrees; _polyZone.ids = []; _polyZone.groupes = []; _polyZone.mode = 'entrees'; _polyZone.sens = {};
+    const types = _polyTypesSet(), rang = rt => (ENT_ORDRE.indexOf(rt) + 1) || 99;
+    z.liste = z.calc.entrees.filter(e => types.has(e.roadType))
+        .sort((a, b) => rang(a.roadType) - rang(b.roadType) || (a.nom ? 0 : 1) - (b.nom ? 0 : 1) || a.nom.localeCompare(b.nom) || a.id - b.id);
+    const libelles = _polyRoadTypes(), km = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m';
+    const lignes = z.liste.map((e, i) => {
+        const hors = e.len * (1 - _polyInsideFrac(e.geometry.coordinates, z.rings));
+        return `<div class="wct-ent-l"><label><input type="checkbox" data-i="${i}"${z.decoches.has(_entCle(e)) ? '' : ' checked'}>
+            <span class="wct-ent-n"><bdi>${escHtml(e.nom || t('entSansNom'))}</bdi></span>
+            <span class="wct-ent-t">${escHtml(libelles[e.roadType] || '')}</span></label>
+            ${hors >= ENT_HORS_M ? `<span class="wct-ent-h" title="${escHtml(t('tipEntHors'))}">${escHtml(t('entHors', '\u2066' + km(hors) + '\u2069'))}</span>` : ''}
+            <button type="button" class="wct-ico" data-voir="${i}" title="${escHtml(t('entVoir'))}" aria-label="${escHtml(t('entVoir') + ' : ' + (e.nom || t('entSansNom')))}">🎯</button></div>`;
+    }).join('');
+    _zonePanelShow(
+        `<div class="wct-zp-head">${escHtml(z.calc.entrees.length ? t('entTitre', z.liste.length) : t('entAucune'))}</div>
+         ${z.liste.length ? `<div>${escHtml(t('entResume'))}</div>` : ''}
+         <div class="wct-ent-r">
+           ${z.calc.autoroute ? `<label title="${escHtml(t('tipEntAutoroute'))}"><input type="checkbox" id="wct-ent-auto"${z.autoroute ? ' checked' : ''}> ${escHtml(t('entAutoroute'))}</label>` : ''}
+           <label title="${escHtml(t('tipEntBord'))}">${escHtml(t('entBord'))} <select id="wct-ent-bord" class="wct-select" title="${escHtml(t('tipEntBord'))}">${ENT_BORDS.map(b => `<option value="${b}"${b === z.bord ? ' selected' : ''}>\u200E${b} m</option>`).join('')}</select></label>
+         </div>
+         <div id="wct-ent-avis" role="status"></div>
+         ${z.liste.length ? `<div class="wct-ent-liste">${lignes}</div>` : ''}
+         <div class="wct-zp-btns">
+           ${z.liste.length ? `<button type="button" class="wct-btn wct-btn-primary wct-btn-sm" id="wct-ent-ok" title="${escHtml(t('tipEntSelect'))}"></button>
+           <button type="button" class="wct-btn wct-btn-sm" id="wct-ent-tout" title="${escHtml(t('polyTypesAll'))}">${escHtml(t('polyTypesAll'))}</button>
+           <button type="button" class="wct-btn wct-btn-sm" id="wct-ent-rien" title="${escHtml(t('polyTypesNone'))}">${escHtml(t('polyTypesNone'))}</button>` : ''}
+           <button type="button" class="wct-btn wct-btn-sm" id="wct-ent-fin" title="${escHtml(t('tipEntRetour'))}">${escHtml(t('entRetour'))}</button>
+         </div>`);
+    const p = $id('wct-zone-panel');
+    // Ce qui dépend des cases : le bouton, les avis, la carte.
+    const maj = () => {
+        const gardees = _entRetenues(), b = $id('wct-ent-ok');
+        if(b){ b.textContent = t('entSelect', gardees.length); b.disabled = !gardees.length; b.classList.toggle('wct-btn-dis', !gardees.length); }
+        const sortie = _entSansSortie(z.calc, new Set(gardees.map(_entCle)), z.emprise);
+        const milieu = s => _polySegCentre(s), nType = z.calc.entrees.length - z.liste.length;
+        const avis = [
+            ['entSansSortie', sortie.points],
+            ['entTraverse', z.calc.traversantes.map(milieu)],
+            ['entAuBord', z.calc.entrees.length ? [] : z.calc.auBord],
+            ['entTypes', nType ? z.calc.entrees.filter(e => !types.has(e.roadType)).map(milieu) : []],
+        ].filter(a => a[1].length);
+        const nomsDe = cles => [...new Set(z.liste.filter(e => cles.includes(_entCle(e))).map(e => e.nom || t('entSansNom')))].join(', ');
+        const hote = $id('wct-ent-avis'); if(!hote) return;
+        hote.innerHTML = avis.map(([k, pts], i) => `<div class="wct-ent-a"><span>⚠️ ${escHtml(t(k, pts.length))}${k === 'entSansSortie' && sortie.rouvrir.length ? ` <button type="button" class="wct-btn wct-btn-sm" id="wct-ent-rouvrir" title="${escHtml(t('tipEntRouvrir'))}">${escHtml(t('entRouvrir', nomsDe(sortie.rouvrir)))}</button>` : ''}</span><button type="button" class="wct-ico" data-avis="${i}" title="${escHtml(t('entVoir'))}" aria-label="${escHtml(t('entVoir') + ' : ' + t(k, pts.length))}">🎯</button></div>`).join('');
+        $id('wct-ent-rouvrir')?.addEventListener('click', () => {
+            sortie.rouvrir.forEach(k => z.decoches.add(k));
+            p.querySelectorAll('input[data-i]').forEach(c => { c.checked = !z.decoches.has(_entCle(z.liste[+c.dataset.i])); });
+            maj(); $id('wct-ent-ok')?.focus();
+        });
+        // Un clic par point : le bouton fait le tour des lieux concernés.
+        hote.querySelectorAll('[data-avis]').forEach(x => { let n = 0; x.addEventListener('click', () => { const q = avis[+x.dataset.avis][1]; const [lo, la] = q[n++ % q.length]; _centrerSurZoneVisibleOL(lo, la, 17); }); });
+        _entDessiner();
+    };
+    p.querySelectorAll('input[data-i]').forEach(c => c.addEventListener('change', () => {
+        const k = _entCle(z.liste[+c.dataset.i]); c.checked ? z.decoches.delete(k) : z.decoches.add(k); maj();
+    }));
+    p.querySelectorAll('[data-voir]').forEach(b => b.addEventListener('click', () => {
+        const c = _polySegCentre(z.liste[+b.dataset.voir]); _centrerSurZoneVisibleOL(c[0], c[1], 17);
+    }));
+    const tous = v => { z.liste.forEach(e => v ? z.decoches.delete(_entCle(e)) : z.decoches.add(_entCle(e))); p.querySelectorAll('input[data-i]').forEach(c => { c.checked = v; }); maj(); };
+    $id('wct-ent-tout')?.addEventListener('click', () => tous(true));
+    $id('wct-ent-rien')?.addEventListener('click', () => tous(false));
+    $id('wct-ent-auto')?.addEventListener('change', e => { z.autoroute = e.target.checked; _entPanneau(); });
+    $id('wct-ent-bord')?.addEventListener('change', e => { z.bord = Number(e.target.value); _entPanneau(); });
+    $id('wct-ent-fin')?.addEventListener('click', () => { _zonePoser(z.rings); _zoneSelectionnerPlusTard(); });
+    $id('wct-ent-ok')?.addEventListener('click', _entSelectionner);
+    maj();
+    if(focus) $id(focus)?.focus();
+    renderPolyBanner(); refreshCfgGate();
+};
+// La liste était ouverte et un autre panneau a pris sa place sans suite : elle revient, cases gardées.
+const _entRouvrir = () => { if(_zoneEntrees && _polyZone?.rings === _zoneEntrees.rings && !$id('wct-zone-panel')) _entPanneau(); };
+const _entSelectionner = async () => {
+    const z = _zoneEntrees; if(!z || _sweepRunning) return;
+    if(Date.now() - z.lue > ENT_PERIMEE_MS){      // la carte a pu changer : on relit, et on rend la main
+        _polyDraft = { rings:z.rings, origine:'trace' };
+        await _entLancer();
+        if(_zoneEntrees) showToast(t('entRelue'), 6000, '#f57c00');
+        return;
+    }
+    const cible = _entRetenues(); if(!cible.length) return;
+    if(cible.length > POLY_WARN_SEGMENTS && !confirm(t('polyBigConfirm', cible.length))) return;
+    const centre = _wme.centre, zoom = _wme.zoom;
+    _sweepRunning = true; _sweepAborted = false;
+    // Une case décochée pendant le chargement ne serait plus prise en compte : liste figée.
+    const fige = v => { const p = $id('wct-zone-panel'); if(p){ p.toggleAttribute('inert', v); p.style.opacity = v ? '.5' : ''; } };
+    fige(true);
+    try{
+        _entIds = new Set(cible.map(e => e.id));      // AVANT le chargement : il sélectionne vue par vue
+        const res = await _polyLoadAndSelect(cible, true);
+        // Zone effacée ou remplacée pendant le chargement : elle ne revient pas, ni sa sélection.
+        if(_zoneEntrees !== z || _polyZone?.rings !== z.rings || _polyDraft || _zoneEdit){
+            await _zoneOublierSelection();
+            _sweepRunning = false; _sweepHideFooter(); fige(false);
+            _zoneRefreshLayer(); renderPolyBanner(); refreshCfgGate(); updateFab();
+            return;
+        }
+        await _essai(() => sdk.Map.setMapCenter({ lonLat:{ lon:centre.lon, lat:centre.lat }, zoomLevel:zoom }), 'retour à la vue');
+        if(!res.ids.length) throw new Error(t('polyPartial', 0, cible.length));   // la liste reste ouverte
+        const pris = new Set(res.ids.map(Number)), sens = {};
+        cible.forEach(e => { if(pris.has(e.id)) sens[e.id] = e.sens; });
+        _polyZone = { rings:z.rings, bbox:_polyBBoxOf(z.rings), tous:z.calc.entrees, ids:res.ids, groupes:res.groupes || [], mode:'entrees', sens, prevus:cible.length };
+        _zoneEntrees = null; _currentTurns = null;
+        _zonePanelHide();
+        if(_sweepAborted) showToast(t('polyStopped', res.ids.length), 4000, '#f57c00');
+        else if(res.ids.length < cible.length) showToast(t('polyPartial', res.ids.length, cible.length), 6000, '#f57c00');
+        else showToast(t('polyDone', res.ids.length), 4000, '#43a047');
+    }catch(e){ log('entrées, sélection : ' + e.message); showToast(t('polyError', e.message), 5000, '#e53935'); }
+    await _wmeSelection();        // un miroir en retard paraîtrait vide : la zone et le verrou tomberaient
+    _sweepRunning = false; _sweepHideFooter(); fige(false);
+    _zoneRefreshLayer(); renderPolyBanner(); renderTurnBanner(); refreshCfgGate(); updateFab(); updateCountryInfo();
 };
 
 // ── Pose de la zone validée ──────────────────────────────────────────────────
 // L'inventaire est un ATTRIBUT : `tous` à null veut dire « jamais inventoriée », et
 // c'est un état parfaitement valide — la zone s'exporte quand même.
 const _zonePoser = (rings) => {
+    // On quitte « les entrées seulement » : leurs segments, encore sélectionnés sur la carte,
+    // partiraient sinon dans le sens du menu (« Double sens »), sorties comprises.
+    if(_polyZone?.mode === 'entrees') _zoneOublierSelection();
     _polyZone = { rings, bbox: _polyBBoxOf(rings), tous: null, ids: [], groupes: [] };
-    _polyDraft = null;
+    _polyDraft = null; _zoneEntrees = null;
     _zonePanelHide();
     _zoneRefreshLayer();
     renderPolyBanner(); refreshCfgGate();
@@ -15357,9 +16038,10 @@ const _zoneValider = async (avecSelection) => {
 };
 // Lancer la sélection plus tard, depuis le bandeau : répondre « non » ne doit pas
 // enfermer l'éditeur, sinon la question devient un piège.
-const _zoneSelectionnerPlusTard = async () => {
+const _zoneSelectionnerPlusTard = () => {
     if(!_polyZone?.rings?.length || _sweepRunning) return;
-    await _polyProcessRings(_polyZone.rings);
+    _polyDraft = { rings:_polyZone.rings, origine:'trace' };
+    _zoneQuestionSelection();
 };
 
 // Point de convergence : tracé à la main OU importé, on arrive ici et pas ailleurs.
@@ -15454,7 +16136,7 @@ const _polyProcessRings = async (rings, parIds) => {
         const retenus = _sweepAborted ? []
             : parIds ? segs.filter(s => parIds.ids.has(Number(s.id)))
             : segs.filter(s => _polyInsideFrac(s.geometry.coordinates, rings) > POLY_INSIDE_FRAC);
-        if(_sweepAborted){ _sweepRunning = false; _sweepHideFooter(); showToast(t('polyCancelled'), 2500, '#f57c00'); return; }
+        if(_sweepAborted){ _sweepRunning = false; _sweepHideFooter(); showToast(t('polyCancelled'), 2500, '#f57c00'); _entRouvrir(); return; }
         if(parIds){
             // Les absents de l'inventaire se DISENT : un segment supprimé, fusionné, ou
             // hors de l'emprise déduite des positions du fichier ne doit pas disparaître
@@ -15462,7 +16144,7 @@ const _polyProcessRings = async (rings, parIds) => {
             const manquants = parIds.ids.size - retenus.length;
             if(manquants > 0) showToast(t('csvSelManquants', manquants, parIds.ids.size), 6000, '#f57c00');
             rings = _polyEnveloppe(retenus);
-            if(!rings.length){ _sweepRunning = false; _sweepHideFooter(); showToast(t('polyNone'), 3500, '#f57c00'); return; }
+            if(!rings.length){ _sweepRunning = false; _sweepHideFooter(); showToast(t('polyNone'), 3500, '#f57c00'); _entRouvrir(); return; }
             bbox = _polyBBoxOf(rings);
         }
         if(!retenus.length){
@@ -15473,19 +16155,26 @@ const _polyProcessRings = async (rings, parIds) => {
             renderPolyBanner(); refreshCfgGate();
             showToast(t('polyNone'), 3500, '#f57c00'); return;
         }
+        // Cette zone remplace des entrées choisies : elles se désélectionnent AVANT, sinon un chargement
+        // interrompu les laisserait sur la carte sans leur sens.
+        const quitter = async () => { if(_polyZone?.mode === 'entrees' || _entIds) await _zoneOublierSelection(); };
         const cible = retenus.filter(s => _polyTypesSet().has(Number(s.roadType)));
         if(!cible.length){
+            await quitter(); _zoneEntrees = null;
             _polyZone = { rings, bbox, tous: retenus, ids: [], groupes: [] };
             _sweepRunning = false; _sweepHideFooter();
+            _zoneRefreshLayer();
             renderPolyBanner(); refreshCfgGate();
             showToast(t('polyTypesEmpty'), 4500, '#f57c00'); return;
         }
         if(cible.length > POLY_WARN_SEGMENTS && !confirm(t('polyBigConfirm', cible.length))){
-            _sweepRunning = false; _sweepHideFooter(); return;
+            _sweepRunning = false; _sweepHideFooter(); _entRouvrir(); return;
         }
+        await quitter();
         const savedCenter = _wme.centre, savedZoom = _wme.zoom;
         const res = await _polyLoadAndSelect(cible);
         await _essai(() => sdk.Map.setMapCenter({ lonLat: { lon: savedCenter.lon, lat: savedCenter.lat }, zoomLevel: savedZoom }), 'retour à la vue');
+        _zoneEntrees = null;      // une autre zone prend la place : l'ancienne liste ne doit pas revenir par-dessus
         _polyZone = { rings, bbox, tous: retenus, ids: res.ids, groupes: res.groupes || [] };
         if(_currentTurns){ _currentTurns = null; renderTurnBanner(); }   // cible unique, cf. ci-dessus
         const stop = _sweepAborted;
@@ -15635,7 +16324,7 @@ const _polyImportTexte = async (txt) => {
 const renderPolyBanner = () => {
     const pane = $id('wct-pane-cfg'); if(!pane) return;
     $id('wct-poly-banner')?.remove();
-    if(!_polyZone) return;
+    if(!_polyZone){ _griserSens(); return; }
     const el = make('div');
     el.id = 'wct-poly-banner';
     el.className = 'wct-tn-banner';
@@ -15646,8 +16335,15 @@ const renderPolyBanner = () => {
     // Une zone JAMAIS inventoriée (`tous` à null) n'est pas une zone vide : l'éditeur a
     // répondu « non » à la question de la sélection. Le dire comme tel, et lui laisser
     // le bouton pour la lancer — sinon ce « non » l'enfermerait.
+    _griserSens();
+    if(_zoneEntrees){                                 // la liste des entrées tient lieu de bandeau
+        // Overlay reconstruit (langue) : la liste est partie avec lui, on la remet.
+        if(!$id('wct-zone-panel') && !_sweepRunning) setTimeout(() => { if(_zoneEntrees && !_sweepRunning && !$id('wct-zone-panel')) _entPanneau(); }, 0);
+        return;
+    }
     const jamaisInventoriee = _polyZone.tous === null;
     const texte = jamaisInventoriee ? t('zonePoseeBanner', _polyZone.rings[0].length - 1)
+                : _polyZone.mode === 'entrees' ? t('entBanner', _polyZone.ids.length + (_polyZone.prevus > _polyZone.ids.length ? ' / ' + _polyZone.prevus : ''))
                 : ecartes            ? t('polyBannerFiltered', _polyZone.ids.length, ecartes)
                                      : t('polyBanner', _polyZone.ids.length);
     el.innerHTML = `<span title="${escHtml(ecartes && !jamaisInventoriee ? t('tipPolyBannerFiltered') : '')}">${escHtml(texte)}</span>
@@ -15667,6 +16363,7 @@ const renderPolyBanner = () => {
 // même langage visuel que les champs sans objet pour un virage, décidé une fois pour
 // toutes. L'onglet, lui, reste cliquable (on doit pouvoir venir voir pourquoi).
 const refreshCfgGate = () => {
+    if(_entIds && !_sweepRunning && _wme.selLue && !getSelection().ids.some(id => _entIds.has(Number(id)))) _entIds = null;
     const pane = $id('wct-pane-cfg'); if(!pane) return;
     const pret = hasSel();
     // Le titre de l'aperçu dépend de la sélection (« à appliquer » ou « aucun segment
@@ -15787,6 +16484,12 @@ const polyExportKML = () => {
 // n'exige donc PAS de retracer. Si les types rajoutés portent des segments hors mémoire,
 // _polyLoadAndSelect va les chercher (elle ne visite que les vues qui en contiennent).
 const _polyApplyTypes = async () => {
+    // Zone en entrées : la liste se recalcule (et se rouvre, cases gardées), jamais de sélection directe —
+    // elle reprendrait les entrées décochées pour laisser une sortie.
+    if(_sweepRunning) return;
+    if((_zoneEntrees || _polyZone?.mode === 'entrees') && (_polyDraft || _zoneEdit)){ showToast(t('zoneFinirAvant'), 5000, '#f57c00'); return; }
+    if(_zoneEntrees){ _entPanneau(); return; }
+    if(_polyZone?.mode === 'entrees'){ _polyDraft = { rings:_polyZone.rings, origine:'trace' }; _entLancer(); return; }
     if(!_polyZone?.tous?.length){ showToast(t('polyNoZone'), 3000, '#f57c00'); return; }
     if(_sweepRunning) return;
     const types = _polyTypesSet();
@@ -16981,8 +17684,12 @@ const _qcardAllerVoir = async (entry) => {
 
     const dispo = ids.filter(id => getSegById(id));
     if(!dispo.length){ showToast(t('qFocusNone'), 4000, '#f57c00'); return; }
+    // Une ligne « entrées » : ses segments ne repartent pas dans le sens du menu.
+    // Posé avant ET après : entre les deux, l'ancienne sélection encore lue le lèverait.
+    if(entry.entrees) _entIds = new Set(ids);
     try{ await sdk.Editing.setSelection({selection:{ids:dispo, objectType:'segment'}}); await _wmeSelection(); }
     catch(e){ log('qcard setSelection: '+e.message); }
+    if(entry.entrees) _entIds = new Set(ids);
     showToast(t('qFocusOk', dispo.length, ids.length - dispo.length), 4000,
               dispo.length === ids.length ? '#43a047' : '#f57c00');
 };
@@ -16997,10 +17704,10 @@ const buildQueueCard=(entry,idx)=>{
     const color=SRC_COLOR[entry.source]||'#2196f3';
     // Entree virages : ni sens ni noeud ferme (sans objet), et l'unite comptee est le virage.
     const isTurnEntry=entry.source==='turn'&&!!entry.turnIds?.length;
-    const dir=dirStr(parseInt(entry.config.direction));
+    const dir=entry.entrees?t('entSens'):dirStr(parseInt(entry.config.direction));
     // Segments fermés à rebours de leur géométrie pour suivre la chaîne : le dire, sans quoi
     // un « A ⇒ B » posé en B ⇒ A sur la carte semble faux (voir _inversesDe).
-    const nInverses=(!isTurnEntry&&parseInt(entry.config.direction)!==DIR.TWO)
+    const nInverses=(!isTurnEntry&&!entry.entrees&&parseInt(entry.config.direction)!==DIR.TWO)
         ? entry.segIds.filter(sid=>_inversesDe(entry).has(Number(sid))).length : 0;
     const it=entry.config.ignoretraffic;
     const mteId=entry.config.mteId;
@@ -17061,7 +17768,7 @@ const buildQueueCard=(entry,idx)=>{
         ${entry.nullSegs?.size?`<span class="wct-badge wct-badge-null" title="${t('nullSegBadgeTip',entry.nullSegs.size)}">\u26A0\uFE0F ${entry.nullSegs.size}</span>`:''}
         ${entry.recentSegs?.size?`<span class="wct-badge wct-badge-recent" title="${t('recentSegBadgeTip',entry.recentSegs.size)}">\uD83D\uDD52 ${entry.recentSegs.size}</span>`:''}
         ${entry.excludedSegs&&entry.excludedSegs.length?`<span class="wct-badge wct-badge-warn wct-excl-warn" title="${t('exclWarnTitle',entry.excludedSegs.length)}">\u26A0\uFE0F ${entry.excludedSegs.length}</span>`:''}
-        ${isTurnEntry?'':`<span class="wct-badge wct-badge-dir" title="${t('tipDir')}">${dir}</span>`}
+        ${isTurnEntry?'':`<span class="wct-badge wct-badge-dir" title="${escHtml(t(entry.entrees?'tipEntSens':'tipDir'))}">${dir}</span>`}
         ${nInverses?`<span class="wct-badge wct-badge-dir" title="${escHtml(t('tipInverses',nInverses))}">&#x21C4; ${nInverses}</span>`:''}
         <span class="wct-badge" style="background:#fce4ec;color:#880e4f" title="${it?t('tipITon'):t('tipIToff')}">${it?'&#x1F6AB;IT':'&#x2705;IT'}</span>
         ${isTurnEntry?'':`<span class="wct-badge wct-badge-node" title="${escHtml(t('tipNodes',nodeLabel(entry.config.closeNodes??closeNodes)))}">${escHtml(nodeIcon(entry.config.closeNodes??closeNodes))}</span>`}
@@ -17919,6 +18626,11 @@ const connectOverlay=ov=>{
             _currentTurns=null; renderTurnBanner();
             return;
         }
+        // La zone est figée AU CLIC : elle peut être effacée pendant les attentes qui suivent, et le
+        // sens retomberait alors sur le menu masqué (« Double sens »), sorties comprises.
+        const zoneV=_polyZone, sensEnt=zoneV?.mode==='entrees'?zoneV.sens:null;
+        // Liste encore ouverte : rien n'est choisi, et la sélection de la carte est une autre.
+        if(sensEnt&&!zoneV.ids.length){showToast('\u26A0\uFE0F '+t('entDabord'),6000,'#e53935');return;}
         const sel=getSelection();
         // \u26A0\uFE0F Pass\u00E9 par le dictionnaire : ce toast \u00E9tait en FRAN\u00C7AIS EN DUR, sur le bouton
         // principal du script. Un \u00E9diteur italien ou h\u00E9breu lisait du fran\u00E7ais au moment
@@ -17926,6 +18638,9 @@ const connectOverlay=ov=>{
         // cha\u00EEne, '2500' : setTimeout la convertit, \u00E7a ne cassait rien, mais un nombre
         // est un nombre.)
         if(!sel.ids.length||sel.objectType!=='segment'){showToast('\u26A0\uFE0F '+t('noSel'),2500,'#e53935');return;}
+        // Verrou : des entrées encore sélectionnées dont la zone n'est plus là partiraient dans le sens
+        // du menu, sorties comprises. Quel que soit le chemin qui y a mené, on refuse.
+        if(!sensEnt&&_entIds&&sel.ids.some(id=>_entIds.has(Number(id)))){showToast('\u26A0\uFE0F '+t('entSansSens'),8000,'#e53935');return;}
         // Vérif multipays
         const cc=checkSelectionCountry(sel.ids);
         if(!cc.ok&&cc.countries.length>1){
@@ -17935,14 +18650,22 @@ const connectOverlay=ov=>{
         const rc=await buildClosureList();
         if(rc.error){showToast('\u274C '+rc.error,2500,'#e53935');return;}
         if(!rc.list.length){showToast(t('errNone'),2500,'#e53935');return;}
-        const cfg=readConfig();lastConfig=cfg;
+        const cfgLue=readConfig();lastConfig=cfgLue;
+        // Zone « entrées seulement » : le sens de chaque segment vient du calcul de la zone, pas
+        // du menu Sens. Il s'écrit « A ⇒ B » + la liste des segments à prendre à l'envers, la forme
+        // que lisent déjà le tri, la pose et l'aperçu. Nœuds ouverts : un nœud fermé couperait
+        // aussi la route qui passe devant l'entrée.
+        const cfg=sensEnt?{...cfgLue,direction:String(DIR.AtoB),closeNodes:NODE_CL.none}:cfgLue;
+        const horsListe=sensEnt?sel.ids.filter(id=>!sensEnt[id]).length:0;
+        if(sensEnt) sel.ids=sel.ids.filter(id=>sensEnt[id]);
+        if(!sel.ids.length){showToast(t('entHorsListe',horsListe),6000,'#f57c00');return;}
         // Vérif compatibilité sens de circulation / direction de fermeture
-        const invSel=await _inversesListe(sel.ids);
+        const invSel=sensEnt?new Set(sel.ids.map(Number).filter(id=>sensEnt[id]===DIR.BtoA)):await _inversesListe(sel.ids);
         const dirConflicts=getSegDirConflicts(sel.ids,parseInt(cfg.direction),invSel);
         const validIds=sel.ids.filter(id=>!dirConflicts.find(c=>c.sid===Number(id)));
         // Nœuds intérieurs sur TOUTE la sélection validée : les lots d'une zone et les moitiés
         // d'un refus ne doivent pas rouvrir le carrefour qui les sépare.
-        const nodesSel=closeNodes===NODE_CL.inside?[..._noeudsInterieurs(validIds)]:null;
+        const nodesSel=!sensEnt&&closeNodes===NODE_CL.inside?[..._noeudsInterieurs(validIds)]:null;
         if(!validIds.length){
             const dirLabel=cfg.direction==='1'?'A \u21D2 B':'B \u21D2 A';
             showToast(t('toastNoCompatible',dirLabel),3500,'#f57c00');
@@ -17954,9 +18677,9 @@ const connectOverlay=ov=>{
         // découpée en lots calqués sur les vues qui ont servi à la charger, chacun portant
         // sa bbox pour que la carte s'y recadre le moment venu — exactement le mécanisme
         // déjà rodé sur les lots de tracés.
-        if(_polyZone?.groupes?.length){
+        if(zoneV?.groupes?.length){
             const valides=new Set(validIds.map(Number));
-            const lots=_polyZone.groupes
+            const lots=zoneV.groupes
                 .map(g=>({bbox:g.bbox, ids:g.ids.map(Number).filter(id=>valides.has(id))}))
                 .filter(g=>g.ids.length);
             if(lots.length){
@@ -17975,6 +18698,7 @@ const connectOverlay=ov=>{
                             : `\u270F\uFE0F ${cfg.reason||t('defaultClosure')}`};
                     if(dirConflicts.length) e2.excludedSegs=dirConflicts;
                     e2.inverses=[...invSel];
+                    if(sensEnt){ e2.entrees=true; e2.noeuds=Object.fromEntries(zoneV.tous.filter(x=>g.ids.includes(x.id)).map(x=>[x.id,[x.from,x.to]])); e2.detail=t('entryDetail',g.ids.length,rc.list.length,t('entSens'),cfg.starttime); }
                     if(nodesSel) e2.nodesInside=nodesSel;
                     // ⚠️ nullSegs VOLONTAIREMENT vide : un segment hors vue sera rechargé par
                     // le recadrage du lot. L'y inscrire le ferait SAUTER à l'application.
@@ -17982,7 +18706,8 @@ const connectOverlay=ov=>{
                     queue.push(e2);
                 });
                 renderQueue();
-                showToast(t('toastOk',rc.list.length,validIds.length,0),3000,'#43a047');
+                if(horsListe) showToast(t('entHorsListe',horsListe),6000,'#f57c00');
+                else showToast(t('toastOk',rc.list.length,validIds.length,0),3000,'#43a047');
                 renderPolyBanner(); refreshCfgGate();   // la zone reste : voir refreshCfgGate
                 return;
             }
@@ -18432,7 +19157,7 @@ const _impCsvChoix = async (f) => {
         _polyProcessRings(null, { ids, bbox });
     });
     el.querySelector('#wct-csv-file')?.addEventListener('click', () => {
-        _zonePanelHide(); handleCSV([f]); _impVersOnglet('cfg');
+        _zonePanelHide(); handleCSV([f]); _impVersOnglet('cfg'); _entRouvrir();
     });
 };
 // ─── Récurrence d'une ligne add-rec → fermetures ─────────────────────────────
@@ -20011,6 +20736,8 @@ const init=async()=>{
     // Le miroir de la sélection se relit avant chaque tour de onSel.
     const _selTour=async()=>{ await _wmeSelection(); onSel(); };
     try{sdk.Events.on({eventName:'wme-selection-changed',eventHandler:_selTour});}catch(e){}
+    // Un enregistrement a pu changer le réseau : la liste d'entrées se relira.
+    try{sdk.Events.on({eventName:'wme-save-finished',eventHandler:()=>{if(_entMemo) _entMemo.lue=0;}});}catch(e){}
     // Fermetures relues par l'API Features à chaque chargement de données, tant que le SDK
     // ne sait pas les lire (voir _fermeturesChargees, ticket SDK 566467873).
     // Le filtre « Partenaire » de la Recherche se reconstruit ensuite : ouvert avant que la
