@@ -8,7 +8,7 @@
 // @name:he      WME Closures Toolkit
 // @name:it      WME Closures Toolkit
 // @namespace    http://tampermonkey.net/
-// @version      1.30.00
+// @version      1.31.00
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc2NCcgaGVpZ2h0PSc2NCcgdmlld0JveD0nMCAtMi41IDY4IDY4Jz48ZGVmcz48Y2xpcFBhdGggaWQ9J2InPjxyZWN0IHg9JzAnIHk9JzEzJyB3aWR0aD0nNjgnIGhlaWdodD0nMTQnIHJ4PSc1Jy8+PC9jbGlwUGF0aD48L2RlZnM+PHJlY3QgeD0nMCcgeT0nMTMnIHdpZHRoPSc2OCcgaGVpZ2h0PScxNCcgcng9JzUnIGZpbGw9JyMyMjInLz48ZyBjbGlwLXBhdGg9J3VybCgjYiknPjxsaW5lIHgxPScxMCcgeTE9JzEzJyB4Mj0nMCcgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPScyNCcgeTE9JzEzJyB4Mj0nMTQnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48bGluZSB4MT0nMzgnIHkxPScxMycgeDI9JzI4JyB5Mj0nMjcnIHN0cm9rZT0nI2U1MzkzNScgc3Ryb2tlLXdpZHRoPSc1Jy8+PGxpbmUgeDE9JzUyJyB5MT0nMTMnIHgyPSc0MicgeTI9JzI3JyBzdHJva2U9JyNlNTM5MzUnIHN0cm9rZS13aWR0aD0nNScvPjxsaW5lIHgxPSc2NicgeTE9JzEzJyB4Mj0nNTYnIHkyPScyNycgc3Ryb2tlPScjZTUzOTM1JyBzdHJva2Utd2lkdGg9JzUnLz48L2c+PHJlY3QgeD0nOCcgeT0nMjcnIHdpZHRoPSc4JyBoZWlnaHQ9JzE4JyByeD0nNCcgZmlsbD0nIzIyMicvPjxyZWN0IHg9JzUyJyB5PScyNycgd2lkdGg9JzgnIGhlaWdodD0nMTgnIHJ4PSc0JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nMicgeT0nNDMnIHdpZHRoPScyMCcgaGVpZ2h0PSc3JyByeD0nMy41JyBmaWxsPScjMjIyJy8+PHJlY3QgeD0nNDYnIHk9JzQzJyB3aWR0aD0nMjAnIGhlaWdodD0nNycgcng9JzMuNScgZmlsbD0nIzIyMicvPjwvc3ZnPg==
 // @description  Recurring closures for segments and turns: draw or import an area, select from a GPS track, queue and apply in bulk
 // @description:fr Fermetures récurrentes de segments et de virages : tracez ou importez une zone, sélectionnez depuis un tracé GPS, mettez en file et appliquez en lot
@@ -103,7 +103,12 @@ let enabled    = true;
 let presets    = [];
 let closeNodes = NODE_CL.none;
 let queue      = [];
-const APPLY_TEST_N = 5;   // « Poser les 5 premières » (MisterLogik, 20/12/2026)
+// ESSAI (MisterLogik, 20 et 21/12/2026) : poser les 1, 2 ou 5 premières entrées, vérifier sur la carte,
+// puis répondre à « Essai valide ? ». Oui : elles restent et sortent de la file. Non : WCT les supprime.
+const ESSAI_TAILLES = [1, 2, 5];
+let essaiTaille = 1;           // dernier choix, pour la page
+let _essaiPoses = null;        // pendant un essai : { seg, virages, doutes, viragesDoute, entree } ; seg = après un save() réussi
+let _essaiEnAttente = null;    // essai posé, pas encore jugé : { seg, virages, posees, entame }
 let lastConfig = null;
 let collapsed  = false;
 // `collapsed` dit que le panneau est replié ; `_collapseVoulu` dit QUI l'a demandé, et la
@@ -1487,6 +1492,13 @@ GM_addStyle(`
 #wct-rappel .wct-rp-corps { padding: 10px 12px 2px; }
 #wct-rappel .wct-rp-corps p { margin: 0 0 7px; }
 #wct-rappel .wct-rp-question { font-weight: 600; }
+#wct-rappel .wct-rp-choix { margin: 0 0 8px; padding: 4px 10px 6px; border: 1px solid var(--wct-border); border-radius: 8px; }
+#wct-rappel .wct-rp-choix legend { width: auto; margin: 0; padding: 0 4px; border: 0; font-size: 11px; font-weight: 600; color: inherit; }
+#wct-rappel .wct-rp-choix label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 3px 0; font-weight: 400; color: inherit; cursor: pointer; }
+#wct-rappel .wct-rp-choix input { margin: 0; accent-color: #1976d2; }
+#wct-rappel .wct-rp-choix input:focus-visible { outline: 2px solid var(--wct-blue); outline-offset: 1px; }
+#wct-essai { margin-top: 4px; padding: 6px 8px; border-inline-start: 3px solid #8e24aa; border-radius: 3px; background: var(--wct-bg); color: var(--wct-text); font-size: 0.917em; font-weight: 600; }
+#wct-essai .wct-essai-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 5px; }
 #wct-rappel .wct-rp-alerte { padding: 5px 8px; border-radius: 8px; background: #fff3e0; color: #8d4b00; font-size: 11px; font-weight: 600; }
 #wct-rappel .wct-rp-note { font-size: 11px; color: var(--wct-text2); }
 #wct-rappel .wct-rp-boutons { display: flex; justify-content: flex-end; gap: 6px; padding: 0 12px 10px; }
@@ -1862,7 +1874,7 @@ const D = {
             clearBusy:'Application en cours : utilisez Stop (ou \u00C9chap) pour l\u2019interrompre. Le journal doit rester visible.',
             confirmApply: (n,m) => `Publier ${n} fermeture(s) sur la carte Waze ? (${m} entrée(s) dans la file)`,
             remTitle:'Vous restez responsable de vos éditions',
-            remBody:'<p>WME Closures Toolkit <b>prépare</b> les fermetures de la file\u00a0; c’est vous qui décidez de les publier.</p><p>Attention, il <b>publie lui\u2011même</b>\u00a0: les fermetures partent sur la carte Waze dès que vous cliquez sur Publier, sans passer par le bouton Enregistrer de WME. WCT ne sait pas les retirer ensuite\u00a0: il faudrait les supprimer à la main. Relisez la file avant (segments, sens, créneaux, motif).</p><p>Ce que vous publiez avec WCT est votre édition, comme si vous l’aviez faite à la main.</p>',
+            remBody:'<p>WME Closures Toolkit <b>prépare</b> les fermetures de la file\u00a0; c’est vous qui décidez de les publier.</p><p>Attention, il <b>publie lui\u2011même</b>\u00a0: les fermetures partent sur la carte Waze dès que vous cliquez sur Publier, sans passer par le bouton Enregistrer de WME. WCT ne sait pas les retirer ensuite\u00a0: il faudrait les supprimer à la main (sauf celles d’un essai 🧪, tant que vous n’avez pas répondu à « Essai valide\u00a0? »). Relisez la file avant (segments, sens, créneaux, motif).</p><p>Ce que vous publiez avec WCT est votre édition, comme si vous l’aviez faite à la main.</p>',
             remNote:'Ce rappel s’affiche une fois par navigateur\u00a0; il se revoit depuis l’onglet du script.',
             remOk:'J’ai compris',
             confTitle:'Publier sur la carte Waze',
@@ -2023,10 +2035,33 @@ const D = {
             tipRowDel:'Supprimer cette occurrence',
             // Header badge file
             queueBadge: n => n===1?'1 entrée en file':`${n} entrées en file`,
-            btnApplyTest: n => `🧪 ${n} premières`,
-            tipBtnApplyTest: n => `Publier seulement les ${n} premières entrées de la file, pour vérifier nom, MTE, horaires et dates sur la carte. Celles qui passent entièrement sortent de la file ; « Appliquer » pose ensuite le reste.`,
-            confirmApplyTest: (n,m) => `Publier ${n} fermeture(s) sur la carte Waze ? (les ${m} premières entrées de la file, pour vérifier)`,
-            applyTestRetires: n => `${n} entrée(s) posée(s) en entier, retirée(s) de la file. Vérifiez-les dans WME, puis « Appliquer » pour le reste.`,
+            btnApplyTest:'🧪 Essai',
+            tipBtnApplyTest:'Publier seulement les premières entrées de la file (1, 2 ou 5, au choix), pour vérifier nom, MTE, horaires et dates sur la carte. WCT demande ensuite si l’essai est valide : Oui les garde, Non les supprime.',
+            confirmApplyTest: (n,m) => `Publier ${n} fermeture(s) sur la carte Waze ? (essai : ${m} première(s) entrée(s) de la file)`,
+            essaiChoix:'Taille de l’essai',
+            essaiOption: (n,m) => `${m} entrée(s) : ${n} fermeture(s)`,
+            essaiQuestion: n => `🧪 Essai valide ? ${n} fermeture(s) posée(s) : vérifiez-les dans WME.`,
+            essaiOui:'Oui, garder',
+            tipEssaiOui:'Garder ces fermetures. Les entrées posées en entier sortent de la file ; « Appliquer » pose ensuite le reste.',
+            essaiNon:'Non, supprimer',
+            tipEssaiNon:'Supprimer de la carte les fermetures de cet essai, et elles seules. Les entrées restent dans la file.',
+            applyTestRetires: n => `${n} entrée(s) retirée(s) de la file. « Appliquer » pose le reste.`,
+            essaiSupprimees: n => `Essai annulé : ${n} fermeture(s) supprimée(s).`,
+            essaiFile:'Les entrées sont toujours dans la file : corrigez, puis recommencez.',
+            essaiNonCharge:'segment introuvable sur la carte',
+            essaiIllisible:'fermetures illisibles pour l’instant',
+            essaiPile: (n,k) => `Suppression arrêtée : WME compte ${n??"?"} modification(s) en attente au lieu des ${k} suppression(s) de l’essai. WCT n’a rien enregistré ni annulé. Dans WME, annulez ou enregistrez vous-même, puis répondez de nouveau.`,
+            essaiAttente: n => `WME a ${n??"?"} modification(s) en attente. Enregistrez-les ou annulez-les dans WME, puis répondez de nouveau à « Essai valide ? ».`,
+            essaiMain:'À la main',
+            tipEssaiMain:'Ne plus poser la question : vous supprimerez vous-même dans WME ce qui reste de l’essai. Les entrées restent dans la file.',
+            essaiDoute: n => `${n} fermeture(s) de l’essai non confirmée(s) par Waze : vérifiez-les dans WME, WCT ne les supprimera pas.`,
+            essaiMainDit: n => `${n} fermeture(s) de l’essai restent sur la carte, à supprimer à la main. Les entrées sont toujours dans la file.`,
+            essaiReste: (n,m) => `Suppression interrompue : ${n} fermeture(s) de l’essai sont encore sur la carte.${m?" Motif : "+m:""}`,
+            essaiIntrouvables: n => `${n} fermeture(s) de l’essai n’ont pas été retrouvées telles quelles (déjà supprimées, terminées ou modifiées) : WCT n’y a pas touché.`,
+            essaiVirages: n => `${n} fermeture(s) de virage : WCT ne sait pas les supprimer, faites-le à la main dans WME.`,
+            essaiRepondre:'Répondez d’abord à « Essai valide ? », sous la file.',
+            essaiEnCours:'Suppression de l’essai…',
+            essaiEncoreLa:'encore présentes après l’enregistrement',
             // Tooltip suppression lot
             tipDelBatch:'Supprimer ce lot',
             tipEditLabel:'Modifier le libellé de ce lot',
@@ -2523,7 +2558,7 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' erreur(s)':''} 
             clearBusy:'Apply is running: use Stop (or Esc) to interrupt it. The log must stay visible.',
             confirmApply: (n,m) => `Publish ${n} closure(s) on the Waze map? (${m} queued entry/ies)`,
             remTitle:'You remain responsible for your edits',
-            remBody:'<p>WME Closures Toolkit <b>prepares</b> the closures in the queue; you decide to publish them.</p><p>Note that it <b>publishes them itself</b>: the closures go live on the Waze map as soon as you click Publish, without going through WME’s Save button. WCT cannot remove them afterwards: they would have to be deleted by hand. Check the queue first (segments, direction, time slots, reason).</p><p>What you publish with WCT is your edit, just as if you had made it by hand.</p>',
+            remBody:'<p>WME Closures Toolkit <b>prepares</b> the closures in the queue; you decide to publish them.</p><p>Note that it <b>publishes them itself</b>: the closures go live on the Waze map as soon as you click Publish, without going through WME’s Save button. WCT cannot remove them afterwards: they would have to be deleted by hand (except those of a 🧪 test, until you answer “Is the test valid?”). Check the queue first (segments, direction, time slots, reason).</p><p>What you publish with WCT is your edit, just as if you had made it by hand.</p>',
             remNote:'This reminder is shown once per browser; you can see it again from the script tab.',
             remOk:'I understand',
             confTitle:'Publish on the Waze map',
@@ -2683,10 +2718,33 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' erreur(s)':''} 
             tipRowDel:'Remove this occurrence',
             // Header badge queue
             queueBadge: n => n===1?'1 entry in queue':`${n} entries in queue`,
-            btnApplyTest: n => `🧪 First ${n}`,
-            tipBtnApplyTest: n => `Publish only the first ${n} queued entries, to check name, MTE, times and dates on the map. Those fully applied leave the queue; “Apply” then posts the rest.`,
-            confirmApplyTest: (n,m) => `Publish ${n} closure(s) on the Waze map? (the first ${m} queued entries, as a check)`,
-            applyTestRetires: n => `${n} entry/ies fully applied, removed from the queue. Check them in WME, then “Apply” for the rest.`,
+            btnApplyTest:'🧪 Test',
+            tipBtnApplyTest:'Publish only the first queued entries (1, 2 or 5, your choice), to check name, MTE, times and dates on the map. WCT then asks whether the test is valid: Yes keeps them, No deletes them.',
+            confirmApplyTest: (n,m) => `Publish ${n} closure(s) on the Waze map? (test: first ${m} queued entry/ies)`,
+            essaiChoix:'Test size',
+            essaiOption: (n,m) => `${m} entry/ies: ${n} closure(s)`,
+            essaiQuestion: n => `🧪 Is the test valid? ${n} closure(s) posted: check them in WME.`,
+            essaiOui:'Yes, keep',
+            tipEssaiOui:'Keep these closures. Entries fully applied leave the queue; “Apply” then posts the rest.',
+            essaiNon:'No, delete',
+            tipEssaiNon:'Delete the closures of this test from the map, and only those. The entries stay in the queue.',
+            applyTestRetires: n => `${n} entry/ies removed from the queue. “Apply” posts the rest.`,
+            essaiSupprimees: n => `Test cancelled: ${n} closure(s) deleted.`,
+            essaiFile:'The entries are still in the queue: fix them, then try again.',
+            essaiNonCharge:'segment not found on the map',
+            essaiIllisible:'closures unreadable for now',
+            essaiPile: (n,k) => `Deletion stopped: WME counts ${n??"?"} pending edit(s) instead of the ${k} deletion(s) of the test. WCT saved nothing and undid nothing. In WME, undo or save yourself, then answer again.`,
+            essaiAttente: n => `WME has ${n??"?"} pending edit(s). Save or undo them in WME, then answer “Is the test valid?” again.`,
+            essaiMain:'By hand',
+            tipEssaiMain:'Stop asking: you will delete what is left of the test yourself in WME. The entries stay in the queue.',
+            essaiDoute: n => `${n} closure(s) of the test not confirmed by Waze: check them in WME, WCT will not delete them.`,
+            essaiMainDit: n => `${n} closure(s) of the test are still on the map, to be deleted by hand. The entries are still in the queue.`,
+            essaiReste: (n,m) => `Deletion interrupted: ${n} closure(s) of the test are still on the map.${m?" Reason: "+m:""}`,
+            essaiIntrouvables: n => `${n} closure(s) of the test were not found unchanged (already deleted, finished or edited): WCT left them alone.`,
+            essaiVirages: n => `${n} turn closure(s): WCT cannot delete them, do it by hand in WME.`,
+            essaiRepondre:'First answer “Is the test valid?”, below the queue.',
+            essaiEnCours:'Deleting the test…',
+            essaiEncoreLa:'still there after saving',
             // Batch delete tooltip
             tipDelBatch:'Remove this batch',
             tipEditLabel:'Edit this batch label',
@@ -3187,7 +3245,7 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             clearBusy:'החלה מתבצעת: השתמש ב-Stop (או Esc) כדי לעצור. היומן חייב להישאר גלוי.',
             confirmApply: (n,m) => `לפרסם ${n} חסימות במפת Waze? (${m} רשומות בתור)`,
             remTitle:'האחריות על העריכות נשארת שלכם',
-            remBody:'<p><bdi>WME Closures Toolkit</bdi> <b>מכין</b> את החסימות שבתור; אתם מחליטים לפרסם אותן.</p><p>שימו לב: <b>הוא מפרסם בעצמו</b>. החסימות עולות למפת <bdi>Waze</bdi> ברגע שאתם לוחצים „פרסם”, בלי לעבור דרך כפתור השמירה של WME. <bdi>WCT</bdi> אינו יודע להסיר אותן אחר כך: יהיה צורך למחוק אותן ידנית. בדקו את התור לפני כן (מקטעים, כיוון, חלונות זמן, סיבה).</p><p>מה שאתם מפרסמים עם <bdi>WCT</bdi> הוא העריכה שלכם, כאילו עשיתם אותה ביד.</p>',
+            remBody:'<p><bdi>WME Closures Toolkit</bdi> <b>מכין</b> את החסימות שבתור; אתם מחליטים לפרסם אותן.</p><p>שימו לב: <b>הוא מפרסם בעצמו</b>. החסימות עולות למפת <bdi>Waze</bdi> ברגע שאתם לוחצים „פרסם”, בלי לעבור דרך כפתור השמירה של WME. <bdi>WCT</bdi> אינו יודע להסיר אותן אחר כך: יהיה צורך למחוק אותן ידנית (חוץ מאלה של ניסיון 🧪, כל עוד לא עניתם על „הניסיון תקין?”). בדקו את התור לפני כן (מקטעים, כיוון, חלונות זמן, סיבה).</p><p>מה שאתם מפרסמים עם <bdi>WCT</bdi> הוא העריכה שלכם, כאילו עשיתם אותה ביד.</p>',
             remNote:'תזכורת זו מוצגת פעם אחת בכל דפדפן; אפשר לראות אותה שוב מלשונית הסקריפט.',
             remOk:'הבנתי',
             confTitle:'פרסום במפת Waze',
@@ -3347,10 +3405,33 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'הסר מופע זה',
             // Header badge queue
             queueBadge: n => n===1?'רשומה אחת בתור':`${n} רשומות בתור`,
-            btnApplyTest: n => `🧪 ${n} הראשונות`,
-            tipBtnApplyTest: n => `לפרסם רק את ${n} הרשומות הראשונות בתור, כדי לבדוק שם, MTE, שעות ותאריכים במפה. רשומות שהוחלו במלואן יוצאות מהתור; „החל” מפרסם אחר כך את השאר.`,
-            confirmApplyTest: (n,m) => `לפרסם ${n} חסימות במפת Waze? (${m} הרשומות הראשונות בתור, לבדיקה)`,
-            applyTestRetires: n => `${n} רשומות הוחלו במלואן והוסרו מהתור. בדקו אותן ב-WME, ואז „החל” לשאר.`,
+            btnApplyTest:'🧪 ניסיון',
+            tipBtnApplyTest:'לפרסם רק את הרשומות הראשונות בתור (1, 2 או 5, לבחירתך), כדי לבדוק שם, MTE, שעות ותאריכים במפה. אחר כך WCT שואל אם הניסיון תקין: כן שומר אותן, לא מוחק אותן.',
+            confirmApplyTest: (n,m) => `לפרסם ${n} חסימות במפת Waze? (ניסיון: ${m} הרשומות הראשונות בתור)`,
+            essaiChoix:'גודל הניסיון',
+            essaiOption: (n,m) => `${m} רשומות: ${n} חסימות`,
+            essaiQuestion: n => `🧪 הניסיון תקין? פורסמו ${n} חסימות: בדקו אותן ב-WME.`,
+            essaiOui:'כן, לשמור',
+            tipEssaiOui:'לשמור את החסימות האלה. רשומות שהוחלו במלואן יוצאות מהתור; „החל” מפרסם אחר כך את השאר.',
+            essaiNon:'לא, למחוק',
+            tipEssaiNon:'למחוק מהמפה את החסימות של הניסיון הזה, ורק אותן. הרשומות נשארות בתור.',
+            applyTestRetires: n => `${n} רשומות הוסרו מהתור. „החל” מפרסם את השאר.`,
+            essaiSupprimees: n => `הניסיון בוטל: ${n} חסימות נמחקו.`,
+            essaiFile:'הרשומות עדיין בתור: תקנו ונסו שוב.',
+            essaiNonCharge:'המקטע לא נמצא במפה',
+            essaiIllisible:'החסימות אינן קריאות כרגע',
+            essaiPile: (n,k) => `המחיקה נעצרה: ב-WME יש ${n??"?"} עריכות ממתינות במקום ${k} המחיקות של הניסיון. WCT לא שמר ולא ביטל דבר. בטלו או שמרו בעצמכם ב-WME, ואז ענו שוב.`,
+            essaiAttente: n => `ב-WME יש ${n??"?"} עריכות ממתינות. שמרו או בטלו אותן ב-WME, ואז ענו שוב על „הניסיון תקין?”.`,
+            essaiMain:'ידנית',
+            tipEssaiMain:'להפסיק לשאול: תמחקו בעצמכם ב-WME את מה שנשאר מהניסיון. הרשומות נשארות בתור.',
+            essaiDoute: n => `${n} חסימות של הניסיון לא אושרו על ידי Waze: בדקו אותן ב-WME, ‏WCT לא ימחק אותן.`,
+            essaiMainDit: n => `${n} חסימות של הניסיון נשארו במפה, למחיקה ידנית. הרשומות עדיין בתור.`,
+            essaiReste: (n,m) => `המחיקה הופסקה: ${n} חסימות של הניסיון עדיין במפה.${m?" סיבה: "+m:""}`,
+            essaiIntrouvables: n => `${n} חסימות של הניסיון לא נמצאו כפי שהיו (כבר נמחקו, הסתיימו או נערכו): WCT לא נגע בהן.`,
+            essaiVirages: n => `${n} חסימות פנייה: WCT אינו יודע למחוק אותן, מחקו ידנית ב-WME.`,
+            essaiRepondre:'ענו קודם על „הניסיון תקין?”, מתחת לתור.',
+            essaiEnCours:'מוחק את הניסיון…',
+            essaiEncoreLa:'עדיין קיימות אחרי השמירה',
             // Batch delete tooltip
             tipDelBatch:'הסר מנה זו',
             tipEditLabel:'ערוך את תווית המנה',
@@ -3845,7 +3926,7 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             clearBusy:'Applicazione in corso: usa Stop (o Esc) per interromperla. Il registro deve restare visibile.',
             confirmApply: (n,m) => `Pubblicare ${n} chiusura/e sulla mappa Waze? (${m} voce/i in coda)`,
             remTitle:'Resta responsabile delle sue modifiche',
-            remBody:'<p>WME Closures Toolkit <b>prepara</b> le chiusure della coda; è lei a decidere di pubblicarle.</p><p>Attenzione: <b>WCT le pubblica da solo</b>. Le chiusure vanno online sulla mappa Waze appena fa clic su Pubblica, senza passare dal pulsante Salva di WME. WCT non sa rimuoverle dopo: andrebbero eliminate a mano. Controlli prima la coda (segmenti, senso, fasce orarie, motivo).</p><p>Ciò che pubblica con WCT è una sua modifica, come se l’avesse fatta a mano.</p>',
+            remBody:'<p>WME Closures Toolkit <b>prepara</b> le chiusure della coda; è lei a decidere di pubblicarle.</p><p>Attenzione: <b>WCT le pubblica da solo</b>. Le chiusure vanno online sulla mappa Waze appena fa clic su Pubblica, senza passare dal pulsante Salva di WME. WCT non sa rimuoverle dopo: andrebbero eliminate a mano (tranne quelle di una prova 🧪, finché non ha risposto a « Prova valida? »). Controlli prima la coda (segmenti, senso, fasce orarie, motivo).</p><p>Ciò che pubblica con WCT è una sua modifica, come se l’avesse fatta a mano.</p>',
             remNote:'Questo promemoria compare una volta per browser; può rivederlo dalla scheda dello script.',
             remOk:'Ho capito',
             confTitle:'Pubblica sulla mappa Waze',
@@ -4005,10 +4086,33 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'Rimuovi questa occorrenza',
             // Header badge queue
             queueBadge: n => n===1?'1 voce in coda':`${n} voci in coda`,
-            btnApplyTest: n => `🧪 Prime ${n}`,
-            tipBtnApplyTest: n => `Pubblica solo le prime ${n} voci della coda, per controllare nome, MTE, orari e date sulla mappa. Quelle applicate per intero escono dalla coda; « Applica » pubblica poi il resto.`,
-            confirmApplyTest: (n,m) => `Pubblicare ${n} chiusura/e sulla mappa Waze? (le prime ${m} voci della coda, per controllo)`,
-            applyTestRetires: n => `${n} voce/i applicata/e per intero, tolta/e dalla coda. Controllale in WME, poi « Applica » per il resto.`,
+            btnApplyTest:'🧪 Prova',
+            tipBtnApplyTest:'Pubblica solo le prime voci della coda (1, 2 o 5, a scelta), per controllare nome, MTE, orari e date sulla mappa. WCT chiede poi se la prova è valida: Sì le conserva, No le elimina.',
+            confirmApplyTest: (n,m) => `Pubblicare ${n} chiusura/e sulla mappa Waze? (prova: prime ${m} voce/i della coda)`,
+            essaiChoix:'Dimensione della prova',
+            essaiOption: (n,m) => `${m} voce/i: ${n} chiusura/e`,
+            essaiQuestion: n => `🧪 Prova valida? ${n} chiusura/e pubblicata/e: controllale in WME.`,
+            essaiOui:'Sì, conserva',
+            tipEssaiOui:'Conserva queste chiusure. Le voci applicate per intero escono dalla coda; « Applica » pubblica poi il resto.',
+            essaiNon:'No, elimina',
+            tipEssaiNon:'Elimina dalla mappa le chiusure di questa prova, e solo quelle. Le voci restano in coda.',
+            applyTestRetires: n => `${n} voce/i tolta/e dalla coda. « Applica » pubblica il resto.`,
+            essaiSupprimees: n => `Prova annullata: ${n} chiusura/e eliminata/e.`,
+            essaiFile:'Le voci sono ancora in coda: correggi, poi riprova.',
+            essaiNonCharge:'segmento non trovato sulla mappa',
+            essaiIllisible:'chiusure illeggibili per ora',
+            essaiPile: (n,k) => `Eliminazione fermata: WME conta ${n??"?"} modifica/che in attesa invece delle ${k} eliminazioni della prova. WCT non ha salvato né annullato nulla. In WME, annulla o salva tu stesso, poi rispondi di nuovo.`,
+            essaiAttente: n => `WME ha ${n??"?"} modifica/che in attesa. Salvale o annullale in WME, poi rispondi di nuovo a « Prova valida? ».`,
+            essaiMain:'A mano',
+            tipEssaiMain:'Non chiedere più: eliminerai tu stesso in WME ciò che resta della prova. Le voci restano in coda.',
+            essaiDoute: n => `${n} chiusura/e della prova non confermata/e da Waze: controllale in WME, WCT non le eliminerà.`,
+            essaiMainDit: n => `${n} chiusura/e della prova restano sulla mappa, da eliminare a mano. Le voci sono ancora in coda.`,
+            essaiReste: (n,m) => `Eliminazione interrotta: ${n} chiusura/e della prova sono ancora sulla mappa.${m?" Motivo: "+m:""}`,
+            essaiIntrouvables: n => `${n} chiusura/e della prova non ritrovata/e identica/che (già eliminate, terminate o modificate): WCT non le ha toccate.`,
+            essaiVirages: n => `${n} chiusura/e di svolta: WCT non sa eliminarle, fallo a mano in WME.`,
+            essaiRepondre:'Rispondi prima a « Prova valida? », sotto la coda.',
+            essaiEnCours:'Eliminazione della prova…',
+            essaiEncoreLa:'ancora presenti dopo il salvataggio',
             // Batch delete tooltip
             tipDelBatch:'Rimuovi questo lotto',
             tipEditLabel:'Modifica l’etichetta di questo lotto',
@@ -4504,7 +4608,7 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             clearBusy:'Anwendung l\u00E4uft: mit Stopp (oder Esc) abbrechen. Das Protokoll muss sichtbar bleiben.',
             confirmApply: (n,m) => `${n} Sperrung(en) auf der Waze-Karte veröffentlichen? (${m} Einträge in der Warteschlange)`,
             remTitle:'Sie bleiben für Ihre Bearbeitungen verantwortlich',
-            remBody:'<p>WME Closures Toolkit <b>bereitet</b> die Sperrungen der Warteschlange <b>vor</b>; Sie entscheiden, sie zu veröffentlichen.</p><p>Achtung, es <b>veröffentlicht selbst</b>: Die Sperrungen gehen auf der Waze-Karte live, sobald Sie auf Veröffentlichen klicken, ohne den Speichern-Knopf von WME. WCT kann sie danach nicht entfernen: Sie müssten von Hand gelöscht werden. Prüfen Sie vorher die Warteschlange (Segmente, Richtung, Zeitfenster, Grund).</p><p>Was Sie mit WCT veröffentlichen, ist Ihre Bearbeitung, als hätten Sie sie von Hand gemacht.</p>',
+            remBody:'<p>WME Closures Toolkit <b>bereitet</b> die Sperrungen der Warteschlange <b>vor</b>; Sie entscheiden, sie zu veröffentlichen.</p><p>Achtung, es <b>veröffentlicht selbst</b>: Die Sperrungen gehen auf der Waze-Karte live, sobald Sie auf Veröffentlichen klicken, ohne den Speichern-Knopf von WME. WCT kann sie danach nicht entfernen: Sie müssten von Hand gelöscht werden (außer denen eines Tests 🧪, solange Sie „Test gültig?“ nicht beantwortet haben). Prüfen Sie vorher die Warteschlange (Segmente, Richtung, Zeitfenster, Grund).</p><p>Was Sie mit WCT veröffentlichen, ist Ihre Bearbeitung, als hätten Sie sie von Hand gemacht.</p>',
             remNote:'Dieser Hinweis erscheint einmal pro Browser; im Skript-Tab können Sie ihn erneut ansehen.',
             remOk:'Verstanden',
             confTitle:'Auf der Waze-Karte veröffentlichen',
@@ -4664,10 +4768,33 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'Diesen Termin entfernen',
             // Badge Warteschlange
             queueBadge: n => n===1?'1 Eintrag in der Warteschlange':`${n} Einträge in der Warteschlange`,
-            btnApplyTest: n => `🧪 Erste ${n}`,
-            tipBtnApplyTest: n => `Nur die ersten ${n} Einträge der Warteschlange veröffentlichen, um Name, MTE, Zeiten und Daten auf der Karte zu prüfen. Vollständig angewendete verlassen die Warteschlange; „Anwenden“ setzt danach den Rest.`,
-            confirmApplyTest: (n,m) => `${n} Sperrung(en) auf der Waze-Karte veröffentlichen? (die ersten ${m} Einträge der Warteschlange, zur Prüfung)`,
-            applyTestRetires: n => `${n} Eintrag/Einträge vollständig angewendet und aus der Warteschlange entfernt. In WME prüfen, dann „Anwenden“ für den Rest.`,
+            btnApplyTest:'🧪 Test',
+            tipBtnApplyTest:'Nur die ersten Einträge der Warteschlange veröffentlichen (1, 2 oder 5, nach Wahl), um Name, MTE, Zeiten und Daten auf der Karte zu prüfen. WCT fragt danach, ob der Test gültig ist: Ja behält sie, Nein löscht sie.',
+            confirmApplyTest: (n,m) => `${n} Sperrung(en) auf der Waze-Karte veröffentlichen? (Test: erste ${m} Einträge der Warteschlange)`,
+            essaiChoix:'Umfang des Tests',
+            essaiOption: (n,m) => `${m} Eintrag/Einträge: ${n} Sperrung(en)`,
+            essaiQuestion: n => `🧪 Test gültig? ${n} Sperrung(en) gesetzt: in WME prüfen.`,
+            essaiOui:'Ja, behalten',
+            tipEssaiOui:'Diese Sperrungen behalten. Vollständig angewendete Einträge verlassen die Warteschlange; „Anwenden“ setzt danach den Rest.',
+            essaiNon:'Nein, löschen',
+            tipEssaiNon:'Die Sperrungen dieses Tests von der Karte löschen, und nur diese. Die Einträge bleiben in der Warteschlange.',
+            applyTestRetires: n => `${n} Eintrag/Einträge aus der Warteschlange entfernt. „Anwenden“ setzt den Rest.`,
+            essaiSupprimees: n => `Test verworfen: ${n} Sperrung(en) gelöscht.`,
+            essaiFile:'Die Einträge sind noch in der Warteschlange: korrigieren, dann erneut versuchen.',
+            essaiNonCharge:'Segment auf der Karte nicht gefunden',
+            essaiIllisible:'Sperrungen zurzeit nicht lesbar',
+            essaiPile: (n,k) => `Löschen angehalten: WME zählt ${n??"?"} ausstehende Änderung(en) statt der ${k} Löschung(en) des Tests. WCT hat nichts gespeichert und nichts rückgängig gemacht. In WME selbst rückgängig machen oder speichern, dann erneut antworten.`,
+            essaiAttente: n => `WME hat ${n??"?"} ausstehende Änderung(en). In WME speichern oder rückgängig machen, dann „Test gültig?“ erneut beantworten.`,
+            essaiMain:'Von Hand',
+            tipEssaiMain:'Nicht mehr fragen: Was vom Test übrig ist, löschst du selbst in WME. Die Einträge bleiben in der Warteschlange.',
+            essaiDoute: n => `${n} Sperrung(en) des Tests von Waze nicht bestätigt: in WME prüfen, WCT löscht sie nicht.`,
+            essaiMainDit: n => `${n} Sperrung(en) des Tests sind noch auf der Karte und von Hand zu löschen. Die Einträge sind noch in der Warteschlange.`,
+            essaiReste: (n,m) => `Löschen unterbrochen: ${n} Sperrung(en) des Tests sind noch auf der Karte.${m?" Grund: "+m:""}`,
+            essaiIntrouvables: n => `${n} Sperrung(en) des Tests wurden nicht unverändert gefunden (schon gelöscht, beendet oder bearbeitet): WCT hat sie nicht angerührt.`,
+            essaiVirages: n => `${n} Abbiegesperrung(en): WCT kann sie nicht löschen, bitte von Hand in WME.`,
+            essaiRepondre:'Zuerst „Test gültig?“ unter der Warteschlange beantworten.',
+            essaiEnCours:'Test wird gelöscht…',
+            essaiEncoreLa:'nach dem Speichern noch vorhanden',
             // Paket l\u00F6schen
             tipDelBatch:'Dieses Paket entfernen',
             tipEditLabel:'Bezeichnung dieses Pakets \u00E4ndern',
@@ -5162,7 +5289,7 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             clearBusy:'Aplicaci\u00F3n en curso: usa Detener (o Esc) para interrumpirla. El registro debe seguir visible.',
             confirmApply: (n,m) => `¿Publicar ${n} cierre(s) en el mapa de Waze? (${m} entrada(s) en la cola)`,
             remTitle:'Usted sigue siendo responsable de sus ediciones',
-            remBody:'<p>WME Closures Toolkit <b>prepara</b> los cierres de la cola; usted decide publicarlos.</p><p>Atención: <b>los publica él mismo</b>. Los cierres se publican en el mapa de Waze en cuanto hace clic en Publicar, sin pasar por el botón Guardar de WME. WCT no sabe retirarlos después: habría que borrarlos a mano. Revise antes la cola (segmentos, sentido, franjas horarias, motivo).</p><p>Lo que usted publica con WCT es su edición, como si la hubiera hecho a mano.</p>',
+            remBody:'<p>WME Closures Toolkit <b>prepara</b> los cierres de la cola; usted decide publicarlos.</p><p>Atención: <b>los publica él mismo</b>. Los cierres se publican en el mapa de Waze en cuanto hace clic en Publicar, sin pasar por el botón Guardar de WME. WCT no sabe retirarlos después: habría que borrarlos a mano (salvo los de una prueba 🧪, mientras no haya respondido a « ¿Prueba válida? »). Revise antes la cola (segmentos, sentido, franjas horarias, motivo).</p><p>Lo que usted publica con WCT es su edición, como si la hubiera hecho a mano.</p>',
             remNote:'Este aviso se muestra una vez por navegador; puede volver a verlo desde la pestaña del script.',
             remOk:'Entendido',
             confTitle:'Publicar en el mapa de Waze',
@@ -5322,10 +5449,33 @@ applyDone: (ok,ko,total) => `\u2705 ${ok} OK${ko?' \u2014 '+ko+' error(s)':''} o
             tipRowDel:'Eliminar esta ocurrencia',
             // Insignia de la cola
             queueBadge: n => n===1?'1 entrada en cola':`${n} entradas en cola`,
-            btnApplyTest: n => `🧪 Primeras ${n}`,
-            tipBtnApplyTest: n => `Publicar solo las ${n} primeras entradas de la cola, para comprobar nombre, MTE, horarios y fechas en el mapa. Las aplicadas por completo salen de la cola; « Aplicar » publica después el resto.`,
-            confirmApplyTest: (n,m) => `¿Publicar ${n} cierre(s) en el mapa de Waze? (las ${m} primeras entradas de la cola, como prueba)`,
-            applyTestRetires: n => `${n} entrada(s) aplicada(s) por completo, retirada(s) de la cola. Compruébalas en WME y luego « Aplicar » para el resto.`,
+            btnApplyTest:'🧪 Prueba',
+            tipBtnApplyTest:'Publicar solo las primeras entradas de la cola (1, 2 o 5, a elegir), para comprobar nombre, MTE, horarios y fechas en el mapa. WCT pregunta después si la prueba es válida: Sí las conserva, No las borra.',
+            confirmApplyTest: (n,m) => `¿Publicar ${n} cierre(s) en el mapa de Waze? (prueba: ${m} primera(s) entrada(s) de la cola)`,
+            essaiChoix:'Tamaño de la prueba',
+            essaiOption: (n,m) => `${m} entrada(s): ${n} cierre(s)`,
+            essaiQuestion: n => `🧪 ¿Prueba válida? ${n} cierre(s) publicado(s): compruébalos en WME.`,
+            essaiOui:'Sí, conservar',
+            tipEssaiOui:'Conservar estos cierres. Las entradas aplicadas por completo salen de la cola; « Aplicar » publica después el resto.',
+            essaiNon:'No, borrar',
+            tipEssaiNon:'Borrar del mapa los cierres de esta prueba, y solo esos. Las entradas siguen en la cola.',
+            applyTestRetires: n => `${n} entrada(s) retirada(s) de la cola. « Aplicar » publica el resto.`,
+            essaiSupprimees: n => `Prueba anulada: ${n} cierre(s) borrado(s).`,
+            essaiFile:'Las entradas siguen en la cola: corrige y vuelve a intentarlo.',
+            essaiNonCharge:'segmento no encontrado en el mapa',
+            essaiIllisible:'cierres ilegibles por ahora',
+            essaiPile: (n,k) => `Borrado detenido: WME cuenta ${n??"?"} cambio(s) pendiente(s) en lugar de los ${k} borrado(s) de la prueba. WCT no ha guardado ni deshecho nada. En WME, deshaz o guarda tú mismo y responde de nuevo.`,
+            essaiAttente: n => `WME tiene ${n??"?"} cambio(s) pendiente(s). Guárdalos o deshazlos en WME y responde de nuevo a « ¿Prueba válida? ».`,
+            essaiMain:'A mano',
+            tipEssaiMain:'No preguntar más: borrarás tú mismo en WME lo que queda de la prueba. Las entradas siguen en la cola.',
+            essaiDoute: n => `${n} cierre(s) de la prueba sin confirmar por Waze: compruébalos en WME, WCT no los borrará.`,
+            essaiMainDit: n => `${n} cierre(s) de la prueba siguen en el mapa, para borrar a mano. Las entradas siguen en la cola.`,
+            essaiReste: (n,m) => `Borrado interrumpido: ${n} cierre(s) de la prueba siguen en el mapa.${m?" Motivo: "+m:""}`,
+            essaiIntrouvables: n => `${n} cierre(s) de la prueba no se han encontrado sin cambios (ya borrados, terminados o modificados): WCT no los ha tocado.`,
+            essaiVirages: n => `${n} cierre(s) de giro: WCT no sabe borrarlos, hazlo a mano en WME.`,
+            essaiRepondre:'Responde primero a « ¿Prueba válida? », bajo la cola.',
+            essaiEnCours:'Borrando la prueba…',
+            essaiEncoreLa:'siguen ahí después de guardar',
             // Eliminar lote
             tipDelBatch:'Eliminar este lote',
             tipEditLabel:'Editar la etiqueta de este lote',
@@ -5820,7 +5970,7 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' error(es)':''} de ${t
             clearBusy:'Aplica\u00E7\u00E3o em andamento: use Parar (ou Esc) para interromper. O registro deve permanecer vis\u00EDvel.',
             confirmApply: (n,m) => `Publicar ${n} bloqueio(s) no mapa do Waze? (${m} entrada(s) na fila)`,
             remTitle:'Você continua responsável pelas suas edições',
-            remBody:'<p>O WME Closures Toolkit <b>prepara</b> os bloqueios da fila; você decide publicá-los.</p><p>Atenção: ele <b>os publica sozinho</b>. Os bloqueios entram no mapa do Waze assim que você clica em Publicar, sem passar pelo botão Salvar do WME. O WCT não sabe removê-los depois: seria preciso apagá-los à mão. Confira a fila antes (segmentos, sentido, horários, motivo).</p><p>O que você publica com o WCT é a sua edição, como se a tivesse feito à mão.</p>',
+            remBody:'<p>O WME Closures Toolkit <b>prepara</b> os bloqueios da fila; você decide publicá-los.</p><p>Atenção: ele <b>os publica sozinho</b>. Os bloqueios entram no mapa do Waze assim que você clica em Publicar, sem passar pelo botão Salvar do WME. O WCT não sabe removê-los depois: seria preciso apagá-los à mão (exceto os de um teste 🧪, enquanto você não responder a “Teste válido?”). Confira a fila antes (segmentos, sentido, horários, motivo).</p><p>O que você publica com o WCT é a sua edição, como se a tivesse feito à mão.</p>',
             remNote:'Este lembrete aparece uma vez por navegador; você pode revê-lo na aba do script.',
             remOk:'Entendi',
             confTitle:'Publicar no mapa do Waze',
@@ -5980,10 +6130,33 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' error(es)':''} de ${t
             tipRowDel:'Remover esta ocorrência',
             // Selo de fila no cabeçalho
             queueBadge: n => n===1?'1 entrada na fila':`${n} entradas na fila`,
-            btnApplyTest: n => `🧪 Primeiras ${n}`,
-            tipBtnApplyTest: n => `Publicar só as ${n} primeiras entradas da fila, para conferir nome, MTE, horários e datas no mapa. As aplicadas por inteiro saem da fila; “Aplicar” publica depois o resto.`,
-            confirmApplyTest: (n,m) => `Publicar ${n} bloqueio(s) no mapa do Waze? (as ${m} primeiras entradas da fila, como teste)`,
-            applyTestRetires: n => `${n} entrada(s) aplicada(s) por inteiro, retirada(s) da fila. Confira no WME e depois “Aplicar” para o resto.`,
+            btnApplyTest:'🧪 Teste',
+            tipBtnApplyTest:'Publicar só as primeiras entradas da fila (1, 2 ou 5, à escolha), para conferir nome, MTE, horários e datas no mapa. Depois o WCT pergunta se o teste é válido: Sim mantém, Não exclui.',
+            confirmApplyTest: (n,m) => `Publicar ${n} bloqueio(s) no mapa do Waze? (teste: ${m} primeira(s) entrada(s) da fila)`,
+            essaiChoix:'Tamanho do teste',
+            essaiOption: (n,m) => `${m} entrada(s): ${n} bloqueio(s)`,
+            essaiQuestion: n => `🧪 Teste válido? ${n} bloqueio(s) publicado(s): confira no WME.`,
+            essaiOui:'Sim, manter',
+            tipEssaiOui:'Manter estes bloqueios. As entradas aplicadas por inteiro saem da fila; “Aplicar” publica depois o resto.',
+            essaiNon:'Não, excluir',
+            tipEssaiNon:'Excluir do mapa os bloqueios deste teste, e só eles. As entradas continuam na fila.',
+            applyTestRetires: n => `${n} entrada(s) retirada(s) da fila. “Aplicar” publica o resto.`,
+            essaiSupprimees: n => `Teste cancelado: ${n} bloqueio(s) excluído(s).`,
+            essaiFile:'As entradas continuam na fila: corrija e tente de novo.',
+            essaiNonCharge:'segmento não encontrado no mapa',
+            essaiIllisible:'bloqueios ilegíveis por enquanto',
+            essaiPile: (n,k) => `Exclusão parada: o WME conta ${n??"?"} alteração(ões) pendente(s) em vez das ${k} exclusão(ões) do teste. O WCT não salvou nem desfez nada. No WME, desfaça ou salve você mesmo e responda de novo.`,
+            essaiAttente: n => `O WME tem ${n??"?"} alteração(ões) pendente(s). Salve ou desfaça no WME e responda de novo a “Teste válido?”.`,
+            essaiMain:'À mão',
+            tipEssaiMain:'Não perguntar mais: você mesmo excluirá no WME o que resta do teste. As entradas continuam na fila.',
+            essaiDoute: n => `${n} bloqueio(s) do teste não confirmado(s) pelo Waze: verifique no WME, o WCT não os excluirá.`,
+            essaiMainDit: n => `${n} bloqueio(s) do teste ainda estão no mapa, para excluir à mão. As entradas continuam na fila.`,
+            essaiReste: (n,m) => `Exclusão interrompida: ${n} bloqueio(s) do teste ainda estão no mapa.${m?" Motivo: "+m:""}`,
+            essaiIntrouvables: n => `${n} bloqueio(s) do teste não foram encontrados sem alteração (já excluídos, encerrados ou editados): o WCT não mexeu neles.`,
+            essaiVirages: n => `${n} bloqueio(s) de conversão: o WCT não sabe excluí-los, faça à mão no WME.`,
+            essaiRepondre:'Responda primeiro a “Teste válido?”, abaixo da fila.',
+            essaiEnCours:'Excluindo o teste…',
+            essaiEncoreLa:'ainda presentes depois de salvar',
             // Tooltip de exclusão de lote
             tipDelBatch:'Remover este lote',
             tipEditLabel:'Editar o rótulo deste lote',
@@ -6478,7 +6651,7 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' erro(s)':''} em ${tot
             clearBusy:'Aplica\u00E7\u00E3o em curso: use Parar (ou Esc) para interromper. O registo deve permanecer vis\u00EDvel.',
             confirmApply: (n,m) => `Publicar ${n} corte(s) no mapa do Waze? (${m} entrada(s) na fila)`,
             remTitle:'Continua responsável pelas suas edições',
-            remBody:'<p>O WME Closures Toolkit <b>prepara</b> os cortes da fila; é você que decide publicá-los.</p><p>Atenção: <b>publica-os sozinho</b>. Os cortes entram no mapa do Waze assim que clica em Publicar, sem passar pelo botão Guardar do WME. O WCT não sabe retirá-los depois: teriam de ser apagados à mão. Verifique a fila antes (segmentos, sentido, horários, motivo).</p><p>O que publica com o WCT é a sua edição, como se a tivesse feito à mão.</p>',
+            remBody:'<p>O WME Closures Toolkit <b>prepara</b> os cortes da fila; é você que decide publicá-los.</p><p>Atenção: <b>publica-os sozinho</b>. Os cortes entram no mapa do Waze assim que clica em Publicar, sem passar pelo botão Guardar do WME. O WCT não sabe retirá-los depois: teriam de ser apagados à mão (exceto os de um teste 🧪, enquanto não responder a “Teste válido?”). Verifique a fila antes (segmentos, sentido, horários, motivo).</p><p>O que publica com o WCT é a sua edição, como se a tivesse feito à mão.</p>',
             remNote:'Este lembrete aparece uma vez por navegador; pode voltar a vê-lo no separador do script.',
             remOk:'Compreendi',
             confTitle:'Publicar no mapa do Waze',
@@ -6638,10 +6811,33 @@ applyDone: (ok,ko,total) => `✅ ${ok} OK${ko?' — '+ko+' erro(s)':''} em ${tot
             tipRowDel:'Remover esta ocorrência',
             // Header badge queue
             queueBadge: n => n===1?'1 entrada na fila':`${n} entradas na fila`,
-            btnApplyTest: n => `🧪 Primeiras ${n}`,
-            tipBtnApplyTest: n => `Publicar apenas as ${n} primeiras entradas da fila, para verificar nome, MTE, horários e datas no mapa. As aplicadas por inteiro saem da fila; “Aplicar” publica depois o resto.`,
-            confirmApplyTest: (n,m) => `Publicar ${n} corte(s) de via no mapa do Waze? (as ${m} primeiras entradas da fila, como teste)`,
-            applyTestRetires: n => `${n} entrada(s) aplicada(s) por inteiro, retirada(s) da fila. Verifique no WME e depois “Aplicar” para o resto.`,
+            btnApplyTest:'🧪 Teste',
+            tipBtnApplyTest:'Publicar apenas as primeiras entradas da fila (1, 2 ou 5, à escolha), para verificar nome, MTE, horários e datas no mapa. O WCT pergunta depois se o teste é válido: Sim mantém, Não elimina.',
+            confirmApplyTest: (n,m) => `Publicar ${n} corte(s) de via no mapa do Waze? (teste: ${m} primeira(s) entrada(s) da fila)`,
+            essaiChoix:'Tamanho do teste',
+            essaiOption: (n,m) => `${m} entrada(s): ${n} corte(s)`,
+            essaiQuestion: n => `🧪 Teste válido? ${n} corte(s) publicado(s): verifique no WME.`,
+            essaiOui:'Sim, manter',
+            tipEssaiOui:'Manter estes cortes. As entradas aplicadas por inteiro saem da fila; “Aplicar” publica depois o resto.',
+            essaiNon:'Não, eliminar',
+            tipEssaiNon:'Eliminar do mapa os cortes deste teste, e só esses. As entradas continuam na fila.',
+            applyTestRetires: n => `${n} entrada(s) retirada(s) da fila. “Aplicar” publica o resto.`,
+            essaiSupprimees: n => `Teste anulado: ${n} corte(s) eliminado(s).`,
+            essaiFile:'As entradas continuam na fila: corrija e tente de novo.',
+            essaiNonCharge:'segmento não encontrado no mapa',
+            essaiIllisible:'cortes ilegíveis de momento',
+            essaiPile: (n,k) => `Eliminação parada: o WME conta ${n??"?"} alteração(ões) pendente(s) em vez das ${k} eliminação(ões) do teste. O WCT não guardou nem anulou nada. No WME, anule ou guarde você mesmo e responda de novo.`,
+            essaiAttente: n => `O WME tem ${n??"?"} alteração(ões) pendente(s). Guarde-as ou anule-as no WME e responda de novo a “Teste válido?”.`,
+            essaiMain:'À mão',
+            tipEssaiMain:'Não perguntar mais: eliminará no WME, à mão, o que resta do teste. As entradas continuam na fila.',
+            essaiDoute: n => `${n} corte(s) do teste não confirmado(s) pelo Waze: verifique-os no WME, o WCT não os eliminará.`,
+            essaiMainDit: n => `${n} corte(s) do teste ainda estão no mapa, para eliminar à mão. As entradas continuam na fila.`,
+            essaiReste: (n,m) => `Eliminação interrompida: ${n} corte(s) do teste ainda estão no mapa.${m?" Motivo: "+m:""}`,
+            essaiIntrouvables: n => `${n} corte(s) do teste não foram encontrados sem alterações (já eliminados, terminados ou editados): o WCT não lhes tocou.`,
+            essaiVirages: n => `${n} corte(s) de viragem: o WCT não sabe eliminá-los, faça-o à mão no WME.`,
+            essaiRepondre:'Responda primeiro a “Teste válido?”, por baixo da fila.',
+            essaiEnCours:'A eliminar o teste…',
+            essaiEncoreLa:'ainda presentes depois de guardar',
             // Batch delete tooltip
             tipDelBatch:'Remover este lote',
             tipEditLabel:'Editar a etiqueta deste lote',
@@ -8002,14 +8198,14 @@ const buildHelpHTML = () => {
             <p style="margin-top:6px">⚠️ Uma fila <b>muito grande</b> não é mantida: o painel avisa acima da fila e alerta antes de sair da página. Exporte-a em CSV — o separador 📥 Importar volta a lê-la.</p>
             <p style="margin-top:6px">Tudo o que é guardado fica no <b>seu navegador</b>, no armazenamento do gestor de scripts. Nada vai para um servidor. ⬇️ Predefinições gera um ficheiro JSON para partilhar.</p>` }) },
         { id:'h16', title:t('helpH16'), body: _L({ fr:`
-            <p>WCT écrit sur la carte par le SDK de WME, et seulement quand vous cliquez <b>Appliquer</b> : ce bouton <b>publie</b> les fermetures, sans passer par le bouton Enregistrer de WME.</p><table class="wct-help-table"><tr><td><b>Vos modifications</b></td><td>L’enregistrement et l’annulation de WME portent sur <b>toute</b> la pile en attente. WCT ne part donc pas s’il y a des modifications non enregistrées, ou si leur nombre est illisible. Pendant l’application, il compte la pile avant et après chacune de ses poses ; juste avant d’enregistrer ou de tout défaire, il exige qu’elle ne contienne que ce qu’il y a mis. Sinon il <b>n’enregistre rien et n’annule rien</b> : il s’arrête, le dit, et c’est vous qui enregistrez ou annulez. Limite : une édition faite pendant les quelques millisecondes d’une pose serait comptée comme sienne — n’éditez pas pendant l’application.</td></tr><tr><td><b>Jours fériés</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), projet libre sous licence MIT : la liste des pays, puis les jours fériés d’un pays pour une année. Seuls le code du pays et l’année sont envoyés.</td></tr><tr><td><b>Région d’un segment</b></td><td>Service <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> de la Fondation OpenStreetMap — données © contributeurs OpenStreetMap, licence <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Seulement sur un clic sur 📍 Déduire de la position, dans les pays à fériés régionaux : la position du segment sélectionné, arrondie à 3 décimales (~100 m), et le nom du script ; la réponse est gardée, une requête par région.</td></tr><tr><td><b>Fraîcheur des segments</b></td><td>Flux public des assemblages de tuiles de Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), relu au plus toutes les 30 min : l’heure du dernier assemblage. Rien n’est envoyé.</td></tr><tr><td><b>Version</b></td><td>Au démarrage, WCT lit <code>version-min.json</code> sur GitHub (dépôt DrSlump34/WME-Closures-Toolkit) : une version retirée ou une copie modifiée ne démarre pas, et un bandeau le dit ; GitHub injoignable, le script démarre. Il lit aussi le <code>.meta.js</code> de GreasyFork pour la pastille de mise à jour. Rien n’est envoyé d’autre que la requête. Pour reconnaître son auteur, qui essaie ses versions avant de les publier, il compare votre pseudo WME à une empreinte, ou lit la session du forum Waze (même site) : rien n’en sort.</td></tr><tr><td><b>Préréglages par URL</b></td><td>Seulement sur votre demande : l’adresse que vous donnez.</td></tr><tr><td><b>Interfaces internes</b></td><td>Sans équivalent dans le SDK, sur le serveur de Waze avec votre session : l’API <code>Features</code> (fermetures existantes quand le SDK ne sait pas les lire, segments d’une ligne CSV hors de la vue), l’API <code>Partners</code> (partenaires de la zone, pour la Source), l’API <code>ElementHistory</code> (historique d’un segment modifié après le dernier assemblage, pour voir si ce qui a changé gêne une fermeture), et la boîte d’erreur de WME (<code>.error-list</code>) après l’enregistrement. Elles peuvent changer sans préavis : WCT s’arrête alors plutôt que d’écrire de travers.</td></tr></table><p style="margin-top:6px">Les fichiers que vous importez restent dans votre navigateur.</p>`, en:`
-            <p>WCT writes to the map through the WME SDK, and only when you click <b>Apply</b>: that button <b>publishes</b> the closures, without going through WME’s Save button.</p><table class="wct-help-table"><tr><td><b>Your edits</b></td><td>WME’s save and undo act on the <b>whole</b> pending stack. So WCT does not start if there are unsaved edits, or if their number cannot be read. During the run it counts the stack before and after each of its placements; right before saving or undoing everything, it requires the stack to hold only what it put there. Otherwise it <b>saves nothing and undoes nothing</b>: it stops, says so, and you save or undo yourself. Limit: an edit made during the few milliseconds of a placement would be counted as WCT’s — do not edit during the run.</td></tr><tr><td><b>Holidays</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), free project under the MIT licence: the list of countries, then a country’s public holidays for one year. Only the country code and the year are sent.</td></tr><tr><td><b>A segment’s region</b></td><td>The OpenStreetMap Foundation’s <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> service — data © OpenStreetMap contributors, <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a> licence. Only on a click on 📍 Detect from position, in countries with regional holidays: the selected segment’s position, rounded to 3 decimals (~100 m), and the script’s name; the answer is kept, one request per region.</td></tr><tr><td><b>Segment freshness</b></td><td>Waze’s public tile-build feed (storage.googleapis.com, <code>waze-tile-build-public</code>), read at most every 30 min: the time of the last build. Nothing is sent.</td></tr><tr><td><b>Version</b></td><td>At start-up WCT reads <code>version-min.json</code> on GitHub (repository DrSlump34/WME-Closures-Toolkit): a withdrawn version or a modified copy does not start, and a banner says so; GitHub unreachable, the script starts. It also reads GreasyFork’s <code>.meta.js</code> for the update badge. Nothing is sent but the request. To recognise its author, who tries versions before publishing them, it compares your WME username with a fingerprint, or reads the Waze forum session (same site): nothing leaves it.</td></tr><tr><td><b>Presets by URL</b></td><td>Only when you ask: the address you give.</td></tr><tr><td><b>Internal interfaces</b></td><td>With no SDK equivalent, on Waze’s server with your session: the <code>Features</code> API (existing closures when the SDK cannot read them, segments of a CSV row outside the view), the <code>Partners</code> API (partners of the area, for the Source), the <code>ElementHistory</code> API (history of a segment edited after the last build, to see whether what changed can block a closure), and WME’s error box (<code>.error-list</code>) after saving. They may change without notice: WCT then stops rather than write wrongly.</td></tr></table><p style="margin-top:6px">The files you import stay in your browser.</p>`, he:`
-            <p>WCT כותב למפה דרך ה-SDK של WME, ורק כשלוחצים על <b>החל</b>: הכפתור הזה <b>מפרסם</b> את החסימות, בלי לעבור דרך כפתור השמירה של WME.</p><table class="wct-help-table"><tr><td><b>העריכות שלך</b></td><td>השמירה והביטול של WME פועלים על <b>כל</b> ערימת העריכות הממתינות. לכן WCT לא מתחיל אם יש עריכות שלא נשמרו, או אם אי אפשר לקרוא את מספרן. במהלך ההחלה הוא סופר את הערימה לפני ואחרי כל הצבה שלו; רגע לפני שמירה או ביטול הכול הוא דורש שהיא תכיל רק את מה שהוא הכניס. אחרת הוא <b>לא שומר דבר ולא מבטל דבר</b>: הוא נעצר, אומר זאת, ואתה שומר או מבטל בעצמך. מגבלה: עריכה שתיעשה במהלך אלפיות השנייה של הצבה תיחשב כשלו — אל תערוך במהלך ההחלה.</td></tr><tr><td><b>חגים</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), פרויקט חופשי ברישיון MIT: רשימת המדינות, ואז החגים של מדינה לשנה אחת. נשלחים רק קוד המדינה והשנה.</td></tr><tr><td><b>האזור של מקטע</b></td><td>שירות <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> של קרן OpenStreetMap — נתונים © תורמי OpenStreetMap, רישיון <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. רק בלחיצה על 📍 זיהוי לפי מיקום, במדינות עם חגים אזוריים: מיקום המקטע הנבחר, מעוגל ל-3 ספרות אחרי הנקודה (~100 מ'), ושם הסקריפט; התשובה נשמרת, בקשה אחת לכל אזור.</td></tr><tr><td><b>עדכניות המקטעים</b></td><td>הפיד הציבורי של בניית האריחים של Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), נקרא לכל היותר כל 30 דקות: שעת הבנייה האחרונה. דבר אינו נשלח.</td></tr><tr><td><b>גרסה</b></td><td>בהפעלה WCT קורא את <code>version-min.json</code> ב-GitHub (מאגר DrSlump34/WME-Closures-Toolkit): גרסה שהוסרה או עותק ששונה לא מופעלים, ופס מודיע על כך; אם GitHub לא זמין, הסקריפט מופעל. הוא קורא גם את <code>.meta.js</code> של GreasyFork עבור תג העדכון. דבר אינו נשלח מלבד הבקשה. כדי לזהות את המחבר, שמנסה גרסאות לפני פרסומן, הוא משווה את שם המשתמש שלך ב-WME לטביעה, או קורא את הסשן של פורום Waze (אותו אתר): דבר אינו יוצא ממנו.</td></tr><tr><td><b>תבניות מכתובת</b></td><td>רק לבקשתך: הכתובת שאתה נותן.</td></tr><tr><td><b>ממשקים פנימיים</b></td><td>ללא מקבילה ב-SDK, בשרת של Waze עם הסשן שלך: ממשק <code>Features</code> (חסימות קיימות כשה-SDK לא יודע לקרוא אותן, מקטעים של שורת CSV מחוץ לתצוגה), ממשק <code>Partners</code> (שותפי האזור, עבור המקור), ממשק <code>ElementHistory</code> (היסטוריה של מקטע שנערך אחרי הבנייה האחרונה, כדי לבדוק אם מה שהשתנה עלול למנוע חסימה), ותיבת השגיאה של WME (<code>.error-list</code>) אחרי השמירה. הם עלולים להשתנות ללא הודעה: WCT ייעצר אז במקום לכתוב באופן שגוי.</td></tr></table><p style="margin-top:6px">הקבצים שאתה מייבא נשארים בדפדפן שלך.</p>`, it:`
-            <p>WCT scrive sulla mappa tramite l’SDK di WME, e solo quando clicchi <b>Applica</b>: quel pulsante <b>pubblica</b> le chiusure, senza passare dal pulsante Salva di WME.</p><table class="wct-help-table"><tr><td><b>Le tue modifiche</b></td><td>Il salvataggio e l’annullamento di WME agiscono su <b>tutta</b> la pila in attesa. WCT quindi non parte se ci sono modifiche non salvate, o se il loro numero è illeggibile. Durante l’applicazione conta la pila prima e dopo ogni sua posa; subito prima di salvare o annullare tutto, esige che contenga solo ciò che vi ha messo. Altrimenti <b>non salva nulla e non annulla nulla</b>: si ferma, lo dice, e sei tu a salvare o annullare. Limite: una modifica fatta durante i pochi millisecondi di una posa verrebbe contata come sua — non modificare durante l’applicazione.</td></tr><tr><td><b>Festivi</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), progetto libero con licenza MIT: l’elenco dei paesi, poi i festivi di un paese per un anno. Vengono inviati solo il codice del paese e l’anno.</td></tr><tr><td><b>Regione di un segmento</b></td><td>Servizio <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> della Fondazione OpenStreetMap — dati © contributori di OpenStreetMap, licenza <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Solo con un clic su 📍 Ricava dalla posizione, nei paesi con festivi regionali: la posizione del segmento selezionato, arrotondata a 3 decimali (~100 m), e il nome dello script; la risposta viene conservata, una richiesta per regione.</td></tr><tr><td><b>Aggiornamento dei segmenti</b></td><td>Feed pubblico delle compilazioni delle tile di Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), riletto al massimo ogni 30 min: l’ora dell’ultima compilazione. Non viene inviato nulla.</td></tr><tr><td><b>Versione</b></td><td>All’avvio WCT legge <code>version-min.json</code> su GitHub (repository DrSlump34/WME-Closures-Toolkit): una versione ritirata o una copia modificata non parte, e un banner lo dice; GitHub irraggiungibile, lo script parte. Legge anche il <code>.meta.js</code> di GreasyFork per il bollino di aggiornamento. Non viene inviato nulla oltre alla richiesta. Per riconoscere il suo autore, che prova le versioni prima di pubblicarle, confronta il tuo nome utente WME con un’impronta, o legge la sessione del forum Waze (stesso sito): nulla ne esce.</td></tr><tr><td><b>Preset da URL</b></td><td>Solo su tua richiesta: l’indirizzo che indichi.</td></tr><tr><td><b>Interfacce interne</b></td><td>Senza equivalente nell’SDK, sul server di Waze con la tua sessione: l’API <code>Features</code> (chiusure esistenti quando l’SDK non sa leggerle, segmenti di una riga CSV fuori vista), l’API <code>Partners</code> (partner dell’area, per la Fonte), l’API <code>ElementHistory</code> (cronologia di un segmento modificato dopo l’ultima compilazione, per vedere se ciò che è cambiato può impedire una chiusura), e il riquadro d’errore di WME (<code>.error-list</code>) dopo il salvataggio. Possono cambiare senza preavviso: WCT allora si ferma invece di scrivere in modo errato.</td></tr></table><p style="margin-top:6px">I file che importi restano nel tuo browser.</p>`, de:`
-            <p>WCT schreibt über das WME-SDK auf die Karte, und nur, wenn du auf <b>Anwenden</b> klickst: diese Schaltfläche <b>veröffentlicht</b> die Sperrungen, ohne den Speichern-Knopf von WME.</p><table class="wct-help-table"><tr><td><b>Deine Änderungen</b></td><td>Speichern und Rückgängigmachen von WME wirken auf den <b>ganzen</b> Stapel ausstehender Änderungen. WCT startet daher nicht, wenn es ungespeicherte Änderungen gibt oder ihre Zahl unlesbar ist. Während des Anwendens zählt es den Stapel vor und nach jeder seiner Setzungen; direkt vor dem Speichern oder dem Rückgängigmachen verlangt es, dass er nur enthält, was es selbst hineingelegt hat. Sonst <b>speichert es nichts und macht nichts rückgängig</b>: es hält an, sagt es, und du speicherst oder machst selbst rückgängig. Grenze: eine Änderung während der wenigen Millisekunden einer Setzung würde ihm zugerechnet — bearbeite nichts während des Anwendens.</td></tr><tr><td><b>Feiertage</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), freies Projekt unter MIT-Lizenz: die Liste der Länder, dann die Feiertage eines Landes für ein Jahr. Gesendet werden nur Ländercode und Jahr.</td></tr><tr><td><b>Region eines Segments</b></td><td>Dienst <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> der OpenStreetMap Foundation — Daten © OpenStreetMap-Mitwirkende, Lizenz <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Nur bei einem Klick auf 📍 Aus der Position ermitteln, in Ländern mit regionalen Feiertagen: die Position des ausgewählten Segments, auf 3 Nachkommastellen gerundet (~100 m), und der Name des Skripts; die Antwort wird behalten, eine Anfrage pro Region.</td></tr><tr><td><b>Aktualität der Segmente</b></td><td>Öffentlicher Feed der Kachel-Builds von Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), höchstens alle 30 Min. gelesen: die Zeit des letzten Builds. Es wird nichts gesendet.</td></tr><tr><td><b>Version</b></td><td>Beim Start liest WCT <code>version-min.json</code> auf GitHub (Repository DrSlump34/WME-Closures-Toolkit): eine zurückgezogene Version oder eine veränderte Kopie startet nicht, ein Banner sagt es; ist GitHub nicht erreichbar, startet das Skript. Es liest auch die <code>.meta.js</code> von GreasyFork für das Update-Abzeichen. Außer der Anfrage wird nichts gesendet. Um seinen Autor zu erkennen, der Versionen vor der Veröffentlichung testet, vergleicht es deinen WME-Namen mit einem Fingerabdruck oder liest die Sitzung des Waze-Forums (gleiche Seite): nichts davon geht hinaus.</td></tr><tr><td><b>Vorlagen per URL</b></td><td>Nur auf deinen Wunsch: die Adresse, die du angibst.</td></tr><tr><td><b>Interne Schnittstellen</b></td><td>Ohne Entsprechung im SDK, auf dem Waze-Server mit deiner Sitzung: die <code>Features</code>-API (bestehende Sperrungen, wenn das SDK sie nicht lesen kann, Segmente einer CSV-Zeile außerhalb der Ansicht), die <code>Partners</code>-API (Partner des Bereichs, für die Quelle), die <code>ElementHistory</code>-API (Verlauf eines nach dem letzten Build bearbeiteten Segments, um zu sehen, ob das Geänderte eine Sperrung verhindern kann) und das Fehlerfeld von WME (<code>.error-list</code>) nach dem Speichern. Sie können sich ohne Vorwarnung ändern: WCT hält dann an, statt falsch zu schreiben.</td></tr></table><p style="margin-top:6px">Die Dateien, die du importierst, bleiben in deinem Browser.</p>`, es:`
-            <p>WCT escribe en el mapa a través del SDK de WME, y solo cuando pulsas <b>Aplicar</b>: ese botón <b>publica</b> los cierres, sin pasar por el botón Guardar de WME.</p><table class="wct-help-table"><tr><td><b>Tus cambios</b></td><td>El guardado y el deshacer de WME actúan sobre <b>toda</b> la pila pendiente. Por eso WCT no arranca si hay cambios sin guardar, o si su número es ilegible. Durante la aplicación cuenta la pila antes y después de cada una de sus colocaciones; justo antes de guardar o deshacerlo todo, exige que solo contenga lo que él puso. Si no, <b>no guarda nada ni deshace nada</b>: se detiene, lo dice, y eres tú quien guarda o deshace. Límite: un cambio hecho durante los pocos milisegundos de una colocación se contaría como suyo — no edites durante la aplicación.</td></tr><tr><td><b>Festivos</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), proyecto libre con licencia MIT: la lista de países, luego los festivos de un país para un año. Solo se envían el código del país y el año.</td></tr><tr><td><b>Región de un segmento</b></td><td>Servicio <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> de la Fundación OpenStreetMap — datos © colaboradores de OpenStreetMap, licencia <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Solo con un clic en 📍 Deducir de la posición, en países con festivos regionales: la posición del segmento seleccionado, redondeada a 3 decimales (~100 m), y el nombre del script; la respuesta se guarda, una petición por región.</td></tr><tr><td><b>Actualidad de los segmentos</b></td><td>Feed público de compilaciones de teselas de Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), leído como mucho cada 30 min: la hora de la última compilación. No se envía nada.</td></tr><tr><td><b>Versión</b></td><td>Al arrancar, WCT lee <code>version-min.json</code> en GitHub (repositorio DrSlump34/WME-Closures-Toolkit): una versión retirada o una copia modificada no arranca, y un aviso lo dice; con GitHub inaccesible, el script arranca. También lee el <code>.meta.js</code> de GreasyFork para la pastilla de actualización. No se envía nada más que la petición. Para reconocer a su autor, que prueba versiones antes de publicarlas, compara tu nombre de usuario de WME con una huella, o lee la sesión del foro de Waze (mismo sitio): nada sale de ahí.</td></tr><tr><td><b>Preajustes por URL</b></td><td>Solo si lo pides: la dirección que indicas.</td></tr><tr><td><b>Interfaces internas</b></td><td>Sin equivalente en el SDK, en el servidor de Waze con tu sesión: la API <code>Features</code> (cierres existentes cuando el SDK no sabe leerlos, segmentos de una fila CSV fuera de la vista), la API <code>Partners</code> (socios de la zona, para la Fuente), la API <code>ElementHistory</code> (historial de un segmento editado tras la última compilación, para ver si lo que cambió puede impedir un cierre) y el cuadro de error de WME (<code>.error-list</code>) tras guardar. Pueden cambiar sin aviso: WCT se detiene entonces en vez de escribir mal.</td></tr></table><p style="margin-top:6px">Los archivos que importas se quedan en tu navegador.</p>`, 'pt-BR':`
-            <p>O WCT escreve no mapa pelo SDK do WME, e só quando você clica em <b>Aplicar</b>: esse botão <b>publica</b> os bloqueios, sem passar pelo botão Salvar do WME.</p><table class="wct-help-table"><tr><td><b>Suas alterações</b></td><td>Salvar e desfazer do WME agem sobre <b>toda</b> a pilha pendente. Por isso o WCT não começa se houver alterações não salvas, ou se o número delas estiver ilegível. Durante a aplicação, ele conta a pilha antes e depois de cada uma das suas colocações; logo antes de salvar ou desfazer tudo, exige que ela contenha só o que ele colocou. Senão ele <b>não salva nada e não desfaz nada</b>: para, avisa, e é você quem salva ou desfaz. Limite: uma alteração feita durante os poucos milissegundos de uma colocação seria contada como dele — não edite durante a aplicação.</td></tr><tr><td><b>Feriados</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), projeto livre sob licença MIT: a lista de países, depois os feriados de um país para um ano. Só o código do país e o ano são enviados.</td></tr><tr><td><b>Região de um segmento</b></td><td>Serviço <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> da Fundação OpenStreetMap — dados © colaboradores do OpenStreetMap, licença <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Só com um clique em 📍 Deduzir da posição, em países com feriados regionais: a posição do segmento selecionado, arredondada a 3 casas decimais (~100 m), e o nome do script; a resposta é guardada, uma solicitação por região.</td></tr><tr><td><b>Atualidade dos segmentos</b></td><td>Feed público de compilações de tiles do Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), lido no máximo a cada 30 min: a hora da última compilação. Nada é enviado.</td></tr><tr><td><b>Versão</b></td><td>Ao iniciar, o WCT lê <code>version-min.json</code> no GitHub (repositório DrSlump34/WME-Closures-Toolkit): uma versão retirada ou uma cópia modificada não inicia, e uma faixa avisa; com o GitHub inacessível, o script inicia. Ele também lê o <code>.meta.js</code> do GreasyFork para o selo de atualização. Nada é enviado além da solicitação. Para reconhecer o autor, que testa versões antes de publicá-las, compara seu nome de usuário do WME com uma impressão digital, ou lê a sessão do fórum do Waze (mesmo site): nada sai dali.</td></tr><tr><td><b>Predefinições por URL</b></td><td>Só a seu pedido: o endereço que você informa.</td></tr><tr><td><b>Interfaces internas</b></td><td>Sem equivalente no SDK, no servidor do Waze com a sua sessão: a API <code>Features</code> (bloqueios existentes quando o SDK não consegue lê-los, segmentos de uma linha CSV fora da vista), a API <code>Partners</code> (parceiros da área, para a Fonte), a API <code>ElementHistory</code> (histórico de um segmento editado após a última compilação, para ver se o que mudou pode impedir um bloqueio) e a caixa de erro do WME (<code>.error-list</code>) depois de salvar. Podem mudar sem aviso: o WCT então para em vez de escrever errado.</td></tr></table><p style="margin-top:6px">Os arquivos que você importa ficam no seu navegador.</p>`, 'pt-PT':`
-            <p>O WCT escreve no mapa através do SDK do WME, e só quando clica em <b>Aplicar</b>: esse botão <b>publica</b> os cortes, sem passar pelo botão Guardar do WME.</p><table class="wct-help-table"><tr><td><b>As suas alterações</b></td><td>Guardar e anular do WME atuam sobre <b>toda</b> a pilha pendente. Por isso o WCT não arranca se houver alterações não guardadas, ou se o seu número estiver ilegível. Durante a aplicação, conta a pilha antes e depois de cada uma das suas colocações; mesmo antes de guardar ou anular tudo, exige que ela contenha só o que ele lá pôs. Caso contrário <b>não guarda nada e não anula nada</b>: para, di-lo, e é você quem guarda ou anula. Limite: uma alteração feita durante os poucos milissegundos de uma colocação seria contada como dele — não edite durante a aplicação.</td></tr><tr><td><b>Feriados</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), projeto livre sob licença MIT: a lista de países, depois os feriados de um país para um ano. Só são enviados o código do país e o ano.</td></tr><tr><td><b>Região de um segmento</b></td><td>Serviço <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> da Fundação OpenStreetMap — dados © contribuidores do OpenStreetMap, licença <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Só com um clique em 📍 Deduzir da posição, em países com feriados regionais: a posição do segmento selecionado, arredondada a 3 casas decimais (~100 m), e o nome do script; a resposta é guardada, um pedido por região.</td></tr><tr><td><b>Atualidade dos segmentos</b></td><td>Feed público das compilações de mosaicos do Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), lido no máximo a cada 30 min: a hora da última compilação. Nada é enviado.</td></tr><tr><td><b>Versão</b></td><td>Ao arrancar, o WCT lê <code>version-min.json</code> no GitHub (repositório DrSlump34/WME-Closures-Toolkit): uma versão retirada ou uma cópia modificada não arranca, e uma faixa di-lo; com o GitHub inacessível, o script arranca. Também lê o <code>.meta.js</code> do GreasyFork para o selo de atualização. Nada é enviado além do pedido. Para reconhecer o autor, que testa versões antes de as publicar, compara o seu nome de utilizador do WME com uma impressão digital, ou lê a sessão do fórum do Waze (mesmo site): nada sai daí.</td></tr><tr><td><b>Predefinições por URL</b></td><td>Só a seu pedido: o endereço que indica.</td></tr><tr><td><b>Interfaces internas</b></td><td>Sem equivalente no SDK, no servidor do Waze com a sua sessão: a API <code>Features</code> (cortes existentes quando o SDK não os consegue ler, segmentos de uma linha CSV fora da vista), a API <code>Partners</code> (parceiros da área, para a Fonte), a API <code>ElementHistory</code> (histórico de um segmento editado após a última compilação, para ver se o que mudou pode impedir um corte) e a caixa de erro do WME (<code>.error-list</code>) depois de guardar. Podem mudar sem aviso: o WCT para então em vez de escrever errado.</td></tr></table><p style="margin-top:6px">Os ficheiros que importa ficam no seu navegador.</p>` }) },
+            <p>WCT écrit sur la carte par le SDK de WME, et seulement quand vous cliquez <b>Appliquer</b> : ce bouton <b>publie</b> les fermetures, sans passer par le bouton Enregistrer de WME.</p><table class="wct-help-table"><tr><td><b>Vos modifications</b></td><td>L’enregistrement et l’annulation de WME portent sur <b>toute</b> la pile en attente. WCT ne part donc pas s’il y a des modifications non enregistrées, ou si leur nombre est illisible. Pendant l’application, il compte la pile avant et après chacune de ses poses ; juste avant d’enregistrer ou de tout défaire, il exige qu’elle ne contienne que ce qu’il y a mis. Sinon il <b>n’enregistre rien et n’annule rien</b> : il s’arrête, le dit, et c’est vous qui enregistrez ou annulez. Limite : une édition faite pendant les quelques millisecondes d’une pose serait comptée comme sienne — n’éditez pas pendant l’application.</td></tr><tr><td><b>Jours fériés</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), projet libre sous licence MIT : la liste des pays, puis les jours fériés d’un pays pour une année. Seuls le code du pays et l’année sont envoyés.</td></tr><tr><td><b>Région d’un segment</b></td><td>Service <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> de la Fondation OpenStreetMap — données © contributeurs OpenStreetMap, licence <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Seulement sur un clic sur 📍 Déduire de la position, dans les pays à fériés régionaux : la position du segment sélectionné, arrondie à 3 décimales (~100 m), et le nom du script ; la réponse est gardée, une requête par région.</td></tr><tr><td><b>Fraîcheur des segments</b></td><td>Flux public des assemblages de tuiles de Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), relu au plus toutes les 30 min : l’heure du dernier assemblage. Rien n’est envoyé.</td></tr><tr><td><b>Version</b></td><td>Au démarrage, WCT lit <code>version-min.json</code> sur GitHub (dépôt DrSlump34/WME-Closures-Toolkit) : une version retirée ou une copie modifiée ne démarre pas, et un bandeau le dit ; GitHub injoignable, le script démarre. Il lit aussi le <code>.meta.js</code> de GreasyFork pour la pastille de mise à jour. Rien n’est envoyé d’autre que la requête. Pour reconnaître son auteur, qui essaie ses versions avant de les publier, il compare votre pseudo WME à une empreinte, ou lit la session du forum Waze (même site) : rien n’en sort.</td></tr><tr><td><b>Préréglages par URL</b></td><td>Seulement sur votre demande : l’adresse que vous donnez.</td></tr><tr><td><b>Interfaces internes</b></td><td>Sans équivalent dans le SDK, sur le serveur de Waze avec votre session : l’API <code>Features</code> (fermetures existantes quand le SDK ne sait pas les lire, segments d’une ligne CSV hors de la vue), l’API <code>Partners</code> (partenaires de la zone, pour la Source), l’API <code>ElementHistory</code> (historique d’un segment modifié après le dernier assemblage, pour voir si ce qui a changé gêne une fermeture), et la boîte d’erreur de WME (<code>.error-list</code>) après l’enregistrement. Elles peuvent changer sans préavis : WCT s’arrête alors plutôt que d’écrire de travers.</td></tr><tr><td><b>🧪 Essai</b></td><td>Pose les 1, 2 ou 5 premières entrées de la file, puis demande « Essai valide ? ». <b>Oui</b> garde les fermetures et retire de la file les entrées posées en entier. <b>Non</b> supprime les fermetures de l’essai, et elles seules : même segment, même sens, mêmes dates, même motif. Une fermeture dont le motif ou les dates ont changé entre-temps n’est pas touchée. Les fermetures de virage se suppriment à la main. La question ne survit pas au rechargement de la page.</td></tr></table><p style="margin-top:6px">Les fichiers que vous importez restent dans votre navigateur.</p>`, en:`
+            <p>WCT writes to the map through the WME SDK, and only when you click <b>Apply</b>: that button <b>publishes</b> the closures, without going through WME’s Save button.</p><table class="wct-help-table"><tr><td><b>Your edits</b></td><td>WME’s save and undo act on the <b>whole</b> pending stack. So WCT does not start if there are unsaved edits, or if their number cannot be read. During the run it counts the stack before and after each of its placements; right before saving or undoing everything, it requires the stack to hold only what it put there. Otherwise it <b>saves nothing and undoes nothing</b>: it stops, says so, and you save or undo yourself. Limit: an edit made during the few milliseconds of a placement would be counted as WCT’s — do not edit during the run.</td></tr><tr><td><b>Holidays</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), free project under the MIT licence: the list of countries, then a country’s public holidays for one year. Only the country code and the year are sent.</td></tr><tr><td><b>A segment’s region</b></td><td>The OpenStreetMap Foundation’s <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> service — data © OpenStreetMap contributors, <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a> licence. Only on a click on 📍 Detect from position, in countries with regional holidays: the selected segment’s position, rounded to 3 decimals (~100 m), and the script’s name; the answer is kept, one request per region.</td></tr><tr><td><b>Segment freshness</b></td><td>Waze’s public tile-build feed (storage.googleapis.com, <code>waze-tile-build-public</code>), read at most every 30 min: the time of the last build. Nothing is sent.</td></tr><tr><td><b>Version</b></td><td>At start-up WCT reads <code>version-min.json</code> on GitHub (repository DrSlump34/WME-Closures-Toolkit): a withdrawn version or a modified copy does not start, and a banner says so; GitHub unreachable, the script starts. It also reads GreasyFork’s <code>.meta.js</code> for the update badge. Nothing is sent but the request. To recognise its author, who tries versions before publishing them, it compares your WME username with a fingerprint, or reads the Waze forum session (same site): nothing leaves it.</td></tr><tr><td><b>Presets by URL</b></td><td>Only when you ask: the address you give.</td></tr><tr><td><b>Internal interfaces</b></td><td>With no SDK equivalent, on Waze’s server with your session: the <code>Features</code> API (existing closures when the SDK cannot read them, segments of a CSV row outside the view), the <code>Partners</code> API (partners of the area, for the Source), the <code>ElementHistory</code> API (history of a segment edited after the last build, to see whether what changed can block a closure), and WME’s error box (<code>.error-list</code>) after saving. They may change without notice: WCT then stops rather than write wrongly.</td></tr><tr><td><b>🧪 Test</b></td><td>Posts the first 1, 2 or 5 queued entries, then asks “Is the test valid?”. <b>Yes</b> keeps the closures and removes the fully applied entries from the queue. <b>No</b> deletes the closures of the test, and only those: same segment, direction, dates and reason. A closure whose reason or dates changed in the meantime is left alone. Turn closures must be deleted by hand. The question does not survive a page reload.</td></tr></table><p style="margin-top:6px">The files you import stay in your browser.</p>`, he:`
+            <p>WCT כותב למפה דרך ה-SDK של WME, ורק כשלוחצים על <b>החל</b>: הכפתור הזה <b>מפרסם</b> את החסימות, בלי לעבור דרך כפתור השמירה של WME.</p><table class="wct-help-table"><tr><td><b>העריכות שלך</b></td><td>השמירה והביטול של WME פועלים על <b>כל</b> ערימת העריכות הממתינות. לכן WCT לא מתחיל אם יש עריכות שלא נשמרו, או אם אי אפשר לקרוא את מספרן. במהלך ההחלה הוא סופר את הערימה לפני ואחרי כל הצבה שלו; רגע לפני שמירה או ביטול הכול הוא דורש שהיא תכיל רק את מה שהוא הכניס. אחרת הוא <b>לא שומר דבר ולא מבטל דבר</b>: הוא נעצר, אומר זאת, ואתה שומר או מבטל בעצמך. מגבלה: עריכה שתיעשה במהלך אלפיות השנייה של הצבה תיחשב כשלו — אל תערוך במהלך ההחלה.</td></tr><tr><td><b>חגים</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), פרויקט חופשי ברישיון MIT: רשימת המדינות, ואז החגים של מדינה לשנה אחת. נשלחים רק קוד המדינה והשנה.</td></tr><tr><td><b>האזור של מקטע</b></td><td>שירות <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> של קרן OpenStreetMap — נתונים © תורמי OpenStreetMap, רישיון <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. רק בלחיצה על 📍 זיהוי לפי מיקום, במדינות עם חגים אזוריים: מיקום המקטע הנבחר, מעוגל ל-3 ספרות אחרי הנקודה (~100 מ'), ושם הסקריפט; התשובה נשמרת, בקשה אחת לכל אזור.</td></tr><tr><td><b>עדכניות המקטעים</b></td><td>הפיד הציבורי של בניית האריחים של Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), נקרא לכל היותר כל 30 דקות: שעת הבנייה האחרונה. דבר אינו נשלח.</td></tr><tr><td><b>גרסה</b></td><td>בהפעלה WCT קורא את <code>version-min.json</code> ב-GitHub (מאגר DrSlump34/WME-Closures-Toolkit): גרסה שהוסרה או עותק ששונה לא מופעלים, ופס מודיע על כך; אם GitHub לא זמין, הסקריפט מופעל. הוא קורא גם את <code>.meta.js</code> של GreasyFork עבור תג העדכון. דבר אינו נשלח מלבד הבקשה. כדי לזהות את המחבר, שמנסה גרסאות לפני פרסומן, הוא משווה את שם המשתמש שלך ב-WME לטביעה, או קורא את הסשן של פורום Waze (אותו אתר): דבר אינו יוצא ממנו.</td></tr><tr><td><b>תבניות מכתובת</b></td><td>רק לבקשתך: הכתובת שאתה נותן.</td></tr><tr><td><b>ממשקים פנימיים</b></td><td>ללא מקבילה ב-SDK, בשרת של Waze עם הסשן שלך: ממשק <code>Features</code> (חסימות קיימות כשה-SDK לא יודע לקרוא אותן, מקטעים של שורת CSV מחוץ לתצוגה), ממשק <code>Partners</code> (שותפי האזור, עבור המקור), ממשק <code>ElementHistory</code> (היסטוריה של מקטע שנערך אחרי הבנייה האחרונה, כדי לבדוק אם מה שהשתנה עלול למנוע חסימה), ותיבת השגיאה של WME (<code>.error-list</code>) אחרי השמירה. הם עלולים להשתנות ללא הודעה: WCT ייעצר אז במקום לכתוב באופן שגוי.</td></tr><tr><td><b>🧪 ניסיון</b></td><td>מפרסם את 1, 2 או 5 הרשומות הראשונות בתור, ואז שואל „הניסיון תקין?”. <b>כן</b> שומר את החסימות ומסיר מהתור את הרשומות שהוחלו במלואן. <b>לא</b> מוחק את החסימות של הניסיון, ורק אותן: אותו מקטע, אותו כיוון, אותם תאריכים, אותה סיבה. חסימה שהסיבה או התאריכים שלה השתנו בינתיים אינה נמחקת. חסימות פנייה יש למחוק ידנית. השאלה אינה נשמרת אחרי טעינה מחדש של הדף.</td></tr></table><p style="margin-top:6px">הקבצים שאתה מייבא נשארים בדפדפן שלך.</p>`, it:`
+            <p>WCT scrive sulla mappa tramite l’SDK di WME, e solo quando clicchi <b>Applica</b>: quel pulsante <b>pubblica</b> le chiusure, senza passare dal pulsante Salva di WME.</p><table class="wct-help-table"><tr><td><b>Le tue modifiche</b></td><td>Il salvataggio e l’annullamento di WME agiscono su <b>tutta</b> la pila in attesa. WCT quindi non parte se ci sono modifiche non salvate, o se il loro numero è illeggibile. Durante l’applicazione conta la pila prima e dopo ogni sua posa; subito prima di salvare o annullare tutto, esige che contenga solo ciò che vi ha messo. Altrimenti <b>non salva nulla e non annulla nulla</b>: si ferma, lo dice, e sei tu a salvare o annullare. Limite: una modifica fatta durante i pochi millisecondi di una posa verrebbe contata come sua — non modificare durante l’applicazione.</td></tr><tr><td><b>Festivi</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), progetto libero con licenza MIT: l’elenco dei paesi, poi i festivi di un paese per un anno. Vengono inviati solo il codice del paese e l’anno.</td></tr><tr><td><b>Regione di un segmento</b></td><td>Servizio <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> della Fondazione OpenStreetMap — dati © contributori di OpenStreetMap, licenza <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Solo con un clic su 📍 Ricava dalla posizione, nei paesi con festivi regionali: la posizione del segmento selezionato, arrotondata a 3 decimali (~100 m), e il nome dello script; la risposta viene conservata, una richiesta per regione.</td></tr><tr><td><b>Aggiornamento dei segmenti</b></td><td>Feed pubblico delle compilazioni delle tile di Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), riletto al massimo ogni 30 min: l’ora dell’ultima compilazione. Non viene inviato nulla.</td></tr><tr><td><b>Versione</b></td><td>All’avvio WCT legge <code>version-min.json</code> su GitHub (repository DrSlump34/WME-Closures-Toolkit): una versione ritirata o una copia modificata non parte, e un banner lo dice; GitHub irraggiungibile, lo script parte. Legge anche il <code>.meta.js</code> di GreasyFork per il bollino di aggiornamento. Non viene inviato nulla oltre alla richiesta. Per riconoscere il suo autore, che prova le versioni prima di pubblicarle, confronta il tuo nome utente WME con un’impronta, o legge la sessione del forum Waze (stesso sito): nulla ne esce.</td></tr><tr><td><b>Preset da URL</b></td><td>Solo su tua richiesta: l’indirizzo che indichi.</td></tr><tr><td><b>Interfacce interne</b></td><td>Senza equivalente nell’SDK, sul server di Waze con la tua sessione: l’API <code>Features</code> (chiusure esistenti quando l’SDK non sa leggerle, segmenti di una riga CSV fuori vista), l’API <code>Partners</code> (partner dell’area, per la Fonte), l’API <code>ElementHistory</code> (cronologia di un segmento modificato dopo l’ultima compilazione, per vedere se ciò che è cambiato può impedire una chiusura), e il riquadro d’errore di WME (<code>.error-list</code>) dopo il salvataggio. Possono cambiare senza preavviso: WCT allora si ferma invece di scrivere in modo errato.</td></tr><tr><td><b>🧪 Prova</b></td><td>Pubblica le prime 1, 2 o 5 voci della coda, poi chiede « Prova valida? ». <b>Sì</b> conserva le chiusure e toglie dalla coda le voci applicate per intero. <b>No</b> elimina le chiusure della prova, e solo quelle: stesso segmento, stesso senso, stesse date, stesso motivo. Una chiusura con motivo o date cambiati nel frattempo non viene toccata. Le chiusure di svolta si eliminano a mano. La domanda non sopravvive al ricaricamento della pagina.</td></tr></table><p style="margin-top:6px">I file che importi restano nel tuo browser.</p>`, de:`
+            <p>WCT schreibt über das WME-SDK auf die Karte, und nur, wenn du auf <b>Anwenden</b> klickst: diese Schaltfläche <b>veröffentlicht</b> die Sperrungen, ohne den Speichern-Knopf von WME.</p><table class="wct-help-table"><tr><td><b>Deine Änderungen</b></td><td>Speichern und Rückgängigmachen von WME wirken auf den <b>ganzen</b> Stapel ausstehender Änderungen. WCT startet daher nicht, wenn es ungespeicherte Änderungen gibt oder ihre Zahl unlesbar ist. Während des Anwendens zählt es den Stapel vor und nach jeder seiner Setzungen; direkt vor dem Speichern oder dem Rückgängigmachen verlangt es, dass er nur enthält, was es selbst hineingelegt hat. Sonst <b>speichert es nichts und macht nichts rückgängig</b>: es hält an, sagt es, und du speicherst oder machst selbst rückgängig. Grenze: eine Änderung während der wenigen Millisekunden einer Setzung würde ihm zugerechnet — bearbeite nichts während des Anwendens.</td></tr><tr><td><b>Feiertage</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), freies Projekt unter MIT-Lizenz: die Liste der Länder, dann die Feiertage eines Landes für ein Jahr. Gesendet werden nur Ländercode und Jahr.</td></tr><tr><td><b>Region eines Segments</b></td><td>Dienst <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> der OpenStreetMap Foundation — Daten © OpenStreetMap-Mitwirkende, Lizenz <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Nur bei einem Klick auf 📍 Aus der Position ermitteln, in Ländern mit regionalen Feiertagen: die Position des ausgewählten Segments, auf 3 Nachkommastellen gerundet (~100 m), und der Name des Skripts; die Antwort wird behalten, eine Anfrage pro Region.</td></tr><tr><td><b>Aktualität der Segmente</b></td><td>Öffentlicher Feed der Kachel-Builds von Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), höchstens alle 30 Min. gelesen: die Zeit des letzten Builds. Es wird nichts gesendet.</td></tr><tr><td><b>Version</b></td><td>Beim Start liest WCT <code>version-min.json</code> auf GitHub (Repository DrSlump34/WME-Closures-Toolkit): eine zurückgezogene Version oder eine veränderte Kopie startet nicht, ein Banner sagt es; ist GitHub nicht erreichbar, startet das Skript. Es liest auch die <code>.meta.js</code> von GreasyFork für das Update-Abzeichen. Außer der Anfrage wird nichts gesendet. Um seinen Autor zu erkennen, der Versionen vor der Veröffentlichung testet, vergleicht es deinen WME-Namen mit einem Fingerabdruck oder liest die Sitzung des Waze-Forums (gleiche Seite): nichts davon geht hinaus.</td></tr><tr><td><b>Vorlagen per URL</b></td><td>Nur auf deinen Wunsch: die Adresse, die du angibst.</td></tr><tr><td><b>Interne Schnittstellen</b></td><td>Ohne Entsprechung im SDK, auf dem Waze-Server mit deiner Sitzung: die <code>Features</code>-API (bestehende Sperrungen, wenn das SDK sie nicht lesen kann, Segmente einer CSV-Zeile außerhalb der Ansicht), die <code>Partners</code>-API (Partner des Bereichs, für die Quelle), die <code>ElementHistory</code>-API (Verlauf eines nach dem letzten Build bearbeiteten Segments, um zu sehen, ob das Geänderte eine Sperrung verhindern kann) und das Fehlerfeld von WME (<code>.error-list</code>) nach dem Speichern. Sie können sich ohne Vorwarnung ändern: WCT hält dann an, statt falsch zu schreiben.</td></tr><tr><td><b>🧪 Test</b></td><td>Setzt die ersten 1, 2 oder 5 Einträge der Warteschlange und fragt dann „Test gültig?“. <b>Ja</b> behält die Sperrungen und entfernt die vollständig angewendeten Einträge aus der Warteschlange. <b>Nein</b> löscht die Sperrungen des Tests, und nur diese: gleiches Segment, gleiche Richtung, gleiche Daten, gleicher Grund. Eine Sperrung, deren Grund oder Daten sich inzwischen geändert haben, bleibt unberührt. Abbiegesperrungen sind von Hand zu löschen. Die Frage übersteht kein Neuladen der Seite.</td></tr></table><p style="margin-top:6px">Die Dateien, die du importierst, bleiben in deinem Browser.</p>`, es:`
+            <p>WCT escribe en el mapa a través del SDK de WME, y solo cuando pulsas <b>Aplicar</b>: ese botón <b>publica</b> los cierres, sin pasar por el botón Guardar de WME.</p><table class="wct-help-table"><tr><td><b>Tus cambios</b></td><td>El guardado y el deshacer de WME actúan sobre <b>toda</b> la pila pendiente. Por eso WCT no arranca si hay cambios sin guardar, o si su número es ilegible. Durante la aplicación cuenta la pila antes y después de cada una de sus colocaciones; justo antes de guardar o deshacerlo todo, exige que solo contenga lo que él puso. Si no, <b>no guarda nada ni deshace nada</b>: se detiene, lo dice, y eres tú quien guarda o deshace. Límite: un cambio hecho durante los pocos milisegundos de una colocación se contaría como suyo — no edites durante la aplicación.</td></tr><tr><td><b>Festivos</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), proyecto libre con licencia MIT: la lista de países, luego los festivos de un país para un año. Solo se envían el código del país y el año.</td></tr><tr><td><b>Región de un segmento</b></td><td>Servicio <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> de la Fundación OpenStreetMap — datos © colaboradores de OpenStreetMap, licencia <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Solo con un clic en 📍 Deducir de la posición, en países con festivos regionales: la posición del segmento seleccionado, redondeada a 3 decimales (~100 m), y el nombre del script; la respuesta se guarda, una petición por región.</td></tr><tr><td><b>Actualidad de los segmentos</b></td><td>Feed público de compilaciones de teselas de Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), leído como mucho cada 30 min: la hora de la última compilación. No se envía nada.</td></tr><tr><td><b>Versión</b></td><td>Al arrancar, WCT lee <code>version-min.json</code> en GitHub (repositorio DrSlump34/WME-Closures-Toolkit): una versión retirada o una copia modificada no arranca, y un aviso lo dice; con GitHub inaccesible, el script arranca. También lee el <code>.meta.js</code> de GreasyFork para la pastilla de actualización. No se envía nada más que la petición. Para reconocer a su autor, que prueba versiones antes de publicarlas, compara tu nombre de usuario de WME con una huella, o lee la sesión del foro de Waze (mismo sitio): nada sale de ahí.</td></tr><tr><td><b>Preajustes por URL</b></td><td>Solo si lo pides: la dirección que indicas.</td></tr><tr><td><b>Interfaces internas</b></td><td>Sin equivalente en el SDK, en el servidor de Waze con tu sesión: la API <code>Features</code> (cierres existentes cuando el SDK no sabe leerlos, segmentos de una fila CSV fuera de la vista), la API <code>Partners</code> (socios de la zona, para la Fuente), la API <code>ElementHistory</code> (historial de un segmento editado tras la última compilación, para ver si lo que cambió puede impedir un cierre) y el cuadro de error de WME (<code>.error-list</code>) tras guardar. Pueden cambiar sin aviso: WCT se detiene entonces en vez de escribir mal.</td></tr><tr><td><b>🧪 Prueba</b></td><td>Publica las 1, 2 o 5 primeras entradas de la cola y luego pregunta « ¿Prueba válida? ». <b>Sí</b> conserva los cierres y retira de la cola las entradas aplicadas por completo. <b>No</b> borra los cierres de la prueba, y solo esos: mismo segmento, mismo sentido, mismas fechas, mismo motivo. Un cierre cuyo motivo o fechas hayan cambiado entre tanto no se toca. Los cierres de giro se borran a mano. La pregunta no sobrevive a una recarga de la página.</td></tr></table><p style="margin-top:6px">Los archivos que importas se quedan en tu navegador.</p>`, 'pt-BR':`
+            <p>O WCT escreve no mapa pelo SDK do WME, e só quando você clica em <b>Aplicar</b>: esse botão <b>publica</b> os bloqueios, sem passar pelo botão Salvar do WME.</p><table class="wct-help-table"><tr><td><b>Suas alterações</b></td><td>Salvar e desfazer do WME agem sobre <b>toda</b> a pilha pendente. Por isso o WCT não começa se houver alterações não salvas, ou se o número delas estiver ilegível. Durante a aplicação, ele conta a pilha antes e depois de cada uma das suas colocações; logo antes de salvar ou desfazer tudo, exige que ela contenha só o que ele colocou. Senão ele <b>não salva nada e não desfaz nada</b>: para, avisa, e é você quem salva ou desfaz. Limite: uma alteração feita durante os poucos milissegundos de uma colocação seria contada como dele — não edite durante a aplicação.</td></tr><tr><td><b>Feriados</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), projeto livre sob licença MIT: a lista de países, depois os feriados de um país para um ano. Só o código do país e o ano são enviados.</td></tr><tr><td><b>Região de um segmento</b></td><td>Serviço <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> da Fundação OpenStreetMap — dados © colaboradores do OpenStreetMap, licença <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Só com um clique em 📍 Deduzir da posição, em países com feriados regionais: a posição do segmento selecionado, arredondada a 3 casas decimais (~100 m), e o nome do script; a resposta é guardada, uma solicitação por região.</td></tr><tr><td><b>Atualidade dos segmentos</b></td><td>Feed público de compilações de tiles do Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), lido no máximo a cada 30 min: a hora da última compilação. Nada é enviado.</td></tr><tr><td><b>Versão</b></td><td>Ao iniciar, o WCT lê <code>version-min.json</code> no GitHub (repositório DrSlump34/WME-Closures-Toolkit): uma versão retirada ou uma cópia modificada não inicia, e uma faixa avisa; com o GitHub inacessível, o script inicia. Ele também lê o <code>.meta.js</code> do GreasyFork para o selo de atualização. Nada é enviado além da solicitação. Para reconhecer o autor, que testa versões antes de publicá-las, compara seu nome de usuário do WME com uma impressão digital, ou lê a sessão do fórum do Waze (mesmo site): nada sai dali.</td></tr><tr><td><b>Predefinições por URL</b></td><td>Só a seu pedido: o endereço que você informa.</td></tr><tr><td><b>Interfaces internas</b></td><td>Sem equivalente no SDK, no servidor do Waze com a sua sessão: a API <code>Features</code> (bloqueios existentes quando o SDK não consegue lê-los, segmentos de uma linha CSV fora da vista), a API <code>Partners</code> (parceiros da área, para a Fonte), a API <code>ElementHistory</code> (histórico de um segmento editado após a última compilação, para ver se o que mudou pode impedir um bloqueio) e a caixa de erro do WME (<code>.error-list</code>) depois de salvar. Podem mudar sem aviso: o WCT então para em vez de escrever errado.</td></tr><tr><td><b>🧪 Teste</b></td><td>Publica as 1, 2 ou 5 primeiras entradas da fila e depois pergunta “Teste válido?”. <b>Sim</b> mantém os bloqueios e retira da fila as entradas aplicadas por inteiro. <b>Não</b> exclui os bloqueios do teste, e só eles: mesmo segmento, mesmo sentido, mesmas datas, mesmo motivo. Um bloqueio cujo motivo ou datas mudaram nesse meio-tempo não é tocado. Os bloqueios de conversão são excluídos à mão. A pergunta não sobrevive a um recarregamento da página.</td></tr></table><p style="margin-top:6px">Os arquivos que você importa ficam no seu navegador.</p>`, 'pt-PT':`
+            <p>O WCT escreve no mapa através do SDK do WME, e só quando clica em <b>Aplicar</b>: esse botão <b>publica</b> os cortes, sem passar pelo botão Guardar do WME.</p><table class="wct-help-table"><tr><td><b>As suas alterações</b></td><td>Guardar e anular do WME atuam sobre <b>toda</b> a pilha pendente. Por isso o WCT não arranca se houver alterações não guardadas, ou se o seu número estiver ilegível. Durante a aplicação, conta a pilha antes e depois de cada uma das suas colocações; mesmo antes de guardar ou anular tudo, exige que ela contenha só o que ele lá pôs. Caso contrário <b>não guarda nada e não anula nada</b>: para, di-lo, e é você quem guarda ou anula. Limite: uma alteração feita durante os poucos milissegundos de uma colocação seria contada como dele — não edite durante a aplicação.</td></tr><tr><td><b>Feriados</b></td><td><a href="https://date.nager.at" target="_blank" style="color:#1976d2">Nager.Date</a> (date.nager.at), projeto livre sob licença MIT: a lista de países, depois os feriados de um país para um ano. Só são enviados o código do país e o ano.</td></tr><tr><td><b>Região de um segmento</b></td><td>Serviço <a href="https://nominatim.openstreetmap.org" target="_blank" style="color:#1976d2">Nominatim</a> da Fundação OpenStreetMap — dados © contribuidores do OpenStreetMap, licença <a href="https://www.openstreetmap.org/copyright" target="_blank" style="color:#1976d2">ODbL 1.0</a>. Só com um clique em 📍 Deduzir da posição, em países com feriados regionais: a posição do segmento selecionado, arredondada a 3 casas decimais (~100 m), e o nome do script; a resposta é guardada, um pedido por região.</td></tr><tr><td><b>Atualidade dos segmentos</b></td><td>Feed público das compilações de mosaicos do Waze (storage.googleapis.com, <code>waze-tile-build-public</code>), lido no máximo a cada 30 min: a hora da última compilação. Nada é enviado.</td></tr><tr><td><b>Versão</b></td><td>Ao arrancar, o WCT lê <code>version-min.json</code> no GitHub (repositório DrSlump34/WME-Closures-Toolkit): uma versão retirada ou uma cópia modificada não arranca, e uma faixa di-lo; com o GitHub inacessível, o script arranca. Também lê o <code>.meta.js</code> do GreasyFork para o selo de atualização. Nada é enviado além do pedido. Para reconhecer o autor, que testa versões antes de as publicar, compara o seu nome de utilizador do WME com uma impressão digital, ou lê a sessão do fórum do Waze (mesmo site): nada sai daí.</td></tr><tr><td><b>Predefinições por URL</b></td><td>Só a seu pedido: o endereço que indica.</td></tr><tr><td><b>Interfaces internas</b></td><td>Sem equivalente no SDK, no servidor do Waze com a sua sessão: a API <code>Features</code> (cortes existentes quando o SDK não os consegue ler, segmentos de uma linha CSV fora da vista), a API <code>Partners</code> (parceiros da área, para a Fonte), a API <code>ElementHistory</code> (histórico de um segmento editado após a última compilação, para ver se o que mudou pode impedir um corte) e a caixa de erro do WME (<code>.error-list</code>) depois de guardar. Podem mudar sem aviso: o WCT para então em vez de escrever errado.</td></tr><tr><td><b>🧪 Teste</b></td><td>Publica as 1, 2 ou 5 primeiras entradas da fila e depois pergunta “Teste válido?”. <b>Sim</b> mantém os cortes e retira da fila as entradas aplicadas por inteiro. <b>Não</b> elimina os cortes do teste, e só esses: mesmo segmento, mesmo sentido, mesmas datas, mesmo motivo. Um corte cujo motivo ou datas tenham mudado entretanto não é tocado. Os cortes de viragem eliminam-se à mão. A pergunta não sobrevive a um recarregamento da página.</td></tr></table><p style="margin-top:6px">Os ficheiros que importa ficam no seu navegador.</p>` }) },
     ];
     return sections.map(s => `
         <div class="wct-help-section">
@@ -8298,7 +8494,7 @@ const _rafraichirFermeturesApi = async () => {
     try{
         const z = Math.round(_wme.zoom || 17);
         const url = `${_featuresPath()}?bbox=${bbox.map(v=>v.toFixed(5)).join(',')}&language=${_lang}&v=2&apiV2=true&roadClosures=true&zoomLevel=${z}`;
-        const r = await fetch(url, {credentials:'include'});
+        const r = await fetch(url, {credentials:'include', cache:'no-store'});
         if(!r.ok) throw new Error('HTTP '+r.status);
         const j = await r.json();
         const rc = j?.roadClosures?.objects;
@@ -10639,8 +10835,10 @@ const _resetEtatsCartes=()=>{
 const updateActionBtns=()=>{
     const has=queue.length>0;
     ['wct-btn-apply','wct-btn-clear'].forEach(id=>$id(id)?.classList.toggle('wct-btn-dis',!has));
-    // L'essai n'a de sens que s'il reste quelque chose APRÈS les N premières.
-    $id('wct-btn-apply-test')?.classList.toggle('wct-btn-dis',queue.length<=APPLY_TEST_N);
+    // L'essai n'a de sens que s'il reste quelque chose APRÈS les premières entrées. Et tant qu'un essai
+    // attend sa réponse, rien d'autre ne part : ses entrées sont encore dans la file.
+    $id('wct-btn-apply-test')?.classList.toggle('wct-btn-dis',queue.length<=ESSAI_TAILLES[0]||!!_essaiEnAttente);
+    if(_essaiEnAttente) $id('wct-btn-apply')?.classList.add('wct-btn-dis');
     // Les deux exports ne s'allument que s'il reste VRAIMENT quelque chose a exporter :
     // formats disjoints (AC = segments only, WCT = virages), et lignes supprimees a la
     // main deduites — sinon le bouton restait actif et produisait un fichier vide.
@@ -11847,7 +12045,8 @@ const _compteEnAttente=async()=>{
 const _arretPile=(koCb,msg,bilan)=>{
     _applyAborted=true;
     try{ alert(msg); }catch(e){}
-    koCb&&koCb([msg],bilan||{});
+    // nonConfirme : l'éditeur peut encore enregistrer ce qui attend dans WME (voir « Essai valide ? »)
+    koCb&&koCb([msg],Object.assign(bilan||{},{ nonConfirme:true }));
 };
 // Message d'arrêt selon le compte lu : illisible, ou différent de ce que WCT a posé.
 // `defaire` : l'arrêt retient un undoAll() (refus de Waze, Source impossible) et non un save().
@@ -11877,7 +12076,14 @@ const _attenteEtrangere=async(koCb)=>{
     koCb&&koCb([n===null ? t('applyPendingUnreadable') : t('applyPendingStop',n)],{});
     return true;
 };
-const addClosure=async(options,okCb,koCb)=>{
+// Une boîte d'erreur restée ouverte serait lue comme le refus de l'enregistrement qui va partir.
+const _fermerErreurWme=()=>{ document.querySelector('.error-list')?.querySelector('.close-button')?.click(); };
+const addClosure=async(options,okCb,koCb0)=>{
+    // Essai : une pose que Waze n'a ni confirmée ni refusée (enregistrement sans réponse, pile laissée à
+    // l'éditeur) est seulement SIGNALÉE. La chercher sur la carte ne prouverait rien : une fermeture
+    // identique peut être à un autre éditeur, et « Non » la supprimerait.
+    let faites=[];   // pour l'essai : chaque fermeture acceptée, avec un point de son segment pour y revenir
+    const koCb=(errs,b)=>{ if(_essaiPoses && b?.nonConfirme) _essaiPoses.doutes.push(...faites); koCb0&&koCb0(errs,b); };
     const{segments,reason,direction,startDate,endDate,permanent,eventId,partnerId,combler,inverses,nodesInside}=options;
     if(await _attenteEtrangere(koCb)) return;
     // Les fermetures créées se comptent par ce que rend addClosure (la fermeture créée,
@@ -11951,6 +12157,7 @@ const addClosure=async(options,okCb,koCb)=>{
                 try{
                     const cree = await sdk.DataModel.RoadClosures.addClosure({...args,isForward:sensAvant,fromNodeClosed:noeud,startDate:a,endDate:b});
                     segsPoses.add(sid);
+                    faites.push({ sid, fwd:sensAvant, a, b, desc:reason, pt:_pointDe(seg), entree:_essaiPoses?.entree });
                     if(cree && cree.id != null) _creees.push(String(cree.id)); else _idsLisibles = false;
                 }
                 catch(e){ loopErrors.push(`seg ${sid} ${lib}: ${e.message}`); }
@@ -12019,11 +12226,13 @@ const addClosure=async(options,okCb,koCb)=>{
         if(lu!==pile.attendu){ _arretPile(koCb,_msgPile(lu,pile.attendu,false),bilan); return; }
     }
     let v;
+    _fermerErreurWme();
     try{ v=await sdk.Editing.save(); }
     catch(r){
         // Une promesse rejetée laisse les fermetures en attente dans l'éditeur : les
         // défaire, sinon le prochain save() les renverrait avec le lot suivant — mais
         // seulement si la pile ne contient que ce lot (voir _defaireLot).
+        if(!document.querySelector('.error-list')) bilan.nonConfirme=true;   // pas de refus affiché : on ne sait pas
         const d = await _defaireLot(pile.attendu);
         if(d && typeof d === 'object'){ _arretPile(koCb,_msgPile(d.lu,pile.attendu,true),bilan); return; }
         bilan.refusServeur=true; koCb&&koCb([r?.message||String(r)], bilan);
@@ -12051,7 +12260,10 @@ const addClosure=async(options,okCb,koCb)=>{
         // lisible, et pourtant rien n'y est apparu. Diff illisible (null) : on ne conclut rien de
         // plus que le DOM — bilan.objets vaut null et le dit.
         else if(_nouvelles && !_nouvelles.length){ koCb&&koCb([t('applyNothingWritten')], bilan); }
-        else{okCb&&okCb(v, bilan);}
+        // Essai : pile encore pleine après save() = refus que WME n'a pas (encore) montré. Tenir ces poses
+        // pour sûres ferait supprimer par « Non » la fermeture identique d'un autre éditeur.
+        else if(_essaiPoses && await _compteEnAttente()!==0){ bilan.nonConfirme=true; koCb([t('essaiDoute',faites.length)], bilan); }
+        else{ if(_essaiPoses) _essaiPoses.seg.push(...faites); okCb&&okCb(v, bilan); }
     }
 };
 // Re-résout les virages d'une entrée à partir de leur IDENTITÉ SÉMANTIQUE
@@ -12087,7 +12299,8 @@ const _resolveTurnIds=async(e)=>{
 // Le parametre est optionnel : il faut l'OMETTRE, pas le passer a null. Sans ca,
 // chaque virage echouait, save() n'avait plus rien a sauver et remontait un
 // « InvalidStateError: Save is disabled » qui masquait la vraie cause.
-const addTurnClosure=async(options,okCb,koCb)=>{
+const addTurnClosure=async(options,okCb,koCb0)=>{
+    const koCb=(errs,b)=>{ if(_essaiPoses && b?.nonConfirme) _essaiPoses.viragesDoute+=b.poses||0; koCb0&&koCb0(errs,b); };
     const{turnIds,reason,startDate,endDate,permanent,eventId}=options;
     if(await _attenteEtrangere(koCb)) return;
     const sd=new Date(startDate),ed=new Date(endDate);
@@ -12171,12 +12384,14 @@ const addTurnClosure=async(options,okCb,koCb)=>{
         if(lu!==pile.attendu){ _arretPile(koCb,_msgPile(lu,pile.attendu,false),bilan); return; }
     }
     let v;
+    _fermerErreurWme();
     try{ v=await sdk.Editing.save(); }
     catch(r){
         // Jumeau du chemin des segments : une promesse rejetée laisse les fermetures de virage
         // EN ATTENTE dans l'éditeur. Sans undoAll, le save() du lot suivant les publiait alors
         // que cette carte affichait un échec (audit du 25/09/2026). Seulement si la pile ne
         // contient que ce lot.
+        if(!document.querySelector('.error-list')) bilan.nonConfirme=true;   // comme pour les segments
         const d = await _defaireLot(pile.attendu);
         if(d && typeof d === 'object'){ _arretPile(koCb,_msgPile(d.lu,pile.attendu,true),bilan); return; }
         koCb&&koCb([r?.message||String(r)], bilan);
@@ -12190,7 +12405,8 @@ const addTurnClosure=async(options,okCb,koCb)=>{
         if(d && typeof d === 'object'){ _arretPile(koCb,_msgPile(d.lu,pile.attendu,true),bilan); return; }
         koCb&&koCb([msg], bilan);
     }
-    else{okCb&&okCb(v, bilan);}
+    else if(_essaiPoses && await _compteEnAttente()!==0){ bilan.nonConfirme=true; koCb([t('essaiDoute',poses)], bilan); }   // jumeau des segments
+    else{ if(_essaiPoses) _essaiPoses.virages+=poses; okCb&&okCb(v, bilan); }
 };
 // Interruption demandée par l'utilisateur (bouton Stop ou touche Échap).
 // Le retour visuel est immédiat : sans lui, le clic n'avait aucun effet perceptible
@@ -12286,8 +12502,8 @@ const _afficherBilan=(journal,compte)=>{
 // lignes supprimees a la main et hors segments defaillants.
 // ⚠️ Sorti de applyQueue le 01/08/2026 pour etre disponible AVANT le confirm : il etait
 // calcule apres, si bien que la seule barriere avant l'ecriture annoncait un nombre de
-// LOTS quand c'est le nombre de FERMETURES qui engage l'editeur — et qu'aucun outil ne
-// sait supprimer.
+// LOTS quand c'est le nombre de FERMETURES qui engage l'editeur, et que seul un essai
+// (« Essai valide ? » Non) sait les retirer ensuite.
 const _queueTotalClosures=(entries)=>{
     let total=0;
     entries.forEach(e=>{
@@ -12378,14 +12594,16 @@ function retenirRappel(){
     try{ localStorage.setItem(CLE_RAPPEL,'1'); }catch(e){ /* retenu pour la page seulement */ }
 }
 // true : la publication peut avoir lieu. Une demande arrivée pendant qu'une fenêtre est ouverte est refusée.
-function confirmerPublication(question,avertissement){
+// choix (essai) : { titre, valeur, options:[{ valeur, libelle, question, avertissement }] } ; la réponse est alors
+// la valeur choisie au lieu de true.
+function confirmerPublication(question,avertissement,choix){
     if(confirmationOuverte) return Promise.resolve(false);
     confirmationOuverte=true;
     const avecRappel=!rappelRetenu();
-    return new Promise(fin=>afficherConfirmation({question,avertissement,rappel:avecRappel},ok=>{
+    return new Promise(fin=>afficherConfirmation({question,avertissement,choix,rappel:avecRappel},ok=>{
         confirmationOuverte=false;
         if(ok && avecRappel) retenirRappel();
-        fin(!!ok);
+        fin(ok&&choix?choix.valeur:!!ok);
     }));
 }
 // Le lien de l'onglet : le texte du rappel dans une fenêtre d'information, qui ne publie ni ne retient rien.
@@ -12407,8 +12625,11 @@ function afficherConfirmation(o,fin){
     fond.id='wct-rappel';
     fond.dir=isRTL()?'rtl':'ltr';
     const corps=(o.rappel?t('remBody'):'')+
+        (o.choix?'<fieldset class="wct-rp-choix"><legend>'+escHtml(o.choix.titre)+'</legend>'+o.choix.options.map(x=>
+            '<label><input type="radio" name="wct-rp-choix" value="'+x.valeur+'"'+(x.valeur===o.choix.valeur?' checked':'')+'> '+escHtml(x.libelle)+'</label>').join('')+'</fieldset>':'')+
         (o.info?'':'<p class="wct-rp-question">'+escHtml(o.question)+'</p>')+
         (o.avertissement?'<p class="wct-rp-alerte">'+escHtml(o.avertissement)+'</p>':'')+
+        (o.choix&&!o.avertissement?'<p class="wct-rp-alerte" hidden></p>':'')+
         (o.rappel?'<p class="wct-rp-note">'+escHtml(t('remNote'))+'</p>':'');
     const boutons=o.info
         ? '<button type="button" class="wct-btn wct-btn-primary" data-wct-rp="oui">'+escHtml(t('remOk'))+'</button>'
@@ -12432,6 +12653,15 @@ function afficherConfirmation(o,fin){
         const b=ev.target.closest('[data-wct-rp]');
         if(b) fermer(b.getAttribute('data-wct-rp')==='oui');
     });
+    // Taille de l'essai : la question et l'avertissement disent toujours ce qui partira vraiment.
+    if(o.choix) fond.addEventListener('change',ev=>{
+        const x=o.choix.options.find(y=>String(y.valeur)===ev.target.value);
+        if(!x) return;
+        o.choix.valeur=x.valeur;
+        fond.querySelector('.wct-rp-question').textContent=x.question;
+        const al=fond.querySelector('.wct-rp-alerte');
+        al.textContent=x.avertissement; al.hidden=!x.avertissement;
+    });
     // Un clic posé hors de la fenêtre (appui ET relâché sur le fond) la ferme sans publier.
     let appuiFond=false;
     fond.addEventListener('pointerdown',ev=>{ appuiFond=ev.target===fond; });
@@ -12440,7 +12670,7 @@ function afficherConfirmation(o,fin){
         ev.stopPropagation();
         if(ev.key==='Escape'){ ev.preventDefault(); fermer(false); return; }
         if(ev.key!=='Tab') return;
-        const btns=[...fond.querySelectorAll('button')];
+        const btns=[...fond.querySelectorAll('button, input:checked')];
         const i=btns.indexOf(document.activeElement);
         const j=ev.shiftKey ? (i<=0 ? btns.length-1 : i-1) : (i<0 || i===btns.length-1 ? 0 : i+1);
         ev.preventDefault();
@@ -12453,8 +12683,10 @@ function afficherConfirmation(o,fin){
 }
 const applyQueue=async(limite)=>{
     _applyAborted=false;
-    // « Poser les N premières » (MisterLogik, 20/12/2026) : un essai sur le début de la file
-    // avant de tout poser. La file est figée ici, comme pour l'application complète.
+    // limite > 0 : un ESSAI sur le début de la file avant de tout poser. La file est figée ici,
+    // comme pour l'application complète.
+    let douteSeul=0;
+    _essaiPoses=limite>0?{ seg:[], virages:0, doutes:[], viragesDoute:0, entree:null }:null;
     const lot=limite>0?queue.slice(0,limite):queue.slice();
     const posees=[];   // entrées passées ENTIÈREMENT pendant un essai : elles sortent de la file
     let total=_queueTotalClosures(lot),done=0,failed=0;
@@ -12524,6 +12756,7 @@ const applyQueue=async(limite)=>{
         for(const [idxEntree,e] of lot.entries()){
             if(_applyAborted) break;
             idxCourant=idxEntree;
+            if(_essaiPoses) _essaiPoses.entree=e;
             // L'entrée s'annonce AVANT de commencer : sur une file longue, savoir laquelle
             // est en train d'être traitée vaut autant que le pourcentage global.
             _setEtatCarte(idxEntree,'encours',t('tipEtatEncours'));
@@ -12760,7 +12993,12 @@ const applyQueue=async(limite)=>{
         }
     }finally{
         // Toujours réarmer, y compris si addClosure lève : sinon le Stop reste grisé pour de bon.
+        // Le compte de l'essai est arrêté ici aussi : ce qui est parti sur la carte doit pouvoir être retiré.
         _applyRunning=false;
+        if(_essaiPoses) _essaiEnAttente=_bilanEssai(_essaiPoses,posees);
+        // Que des poses non confirmées : pas de question, il n'y a rien à garder ni à supprimer. On le dit.
+        if(_essaiEnAttente && !_essaiEnAttente.seg.length && !_essaiEnAttente.virages){ douteSeul=_essaiEnAttente.doute; _essaiEnAttente=null; }
+        _essaiPoses=null;
         if(stopBtn){stopBtn.style.display='none';stopBtn.disabled=false;stopBtn.classList.remove('wct-btn-dis');stopBtn.textContent=t('btnStop');}
         document.querySelector('#wct-lot-pause')?.remove();   // une pause en attente ne survit pas à la sortie
         // ⚠️ Une entrée interrompue EN PLEIN MILIEU n'a jamais été clôturée : son ⏳ resterait
@@ -12777,20 +13015,246 @@ const applyQueue=async(limite)=>{
         _afficherBilan(journal,{ done, partiels:nbPartiels.length, echecs:nbEchecs.length,
                                  fermManques:totManques, fermErreurs:totErreurs, ecartes:totEcartes, combles:totCombles,
                                  interrompu:_applyAborted });
+        afficherQuestionEssai();
+        updateActionBtns();
         // Les entrées jamais atteintes (interruption) restent SANS état : un ✅ ou un ❌ y
         // serait faux, et un blanc se lit correctement comme « pas traité ».
     }
     setTimeout(()=>{if(pbw)pbw.style.display='none';if(pbt)pbt.textContent='';},2000);
     const msgFin=_applyAborted?t('applyStopped',done,failed):t('applyDone',done,failed,total), couleurFin=failed||_applyAborted?'#f57c00':'#43a047';
-    // Essai : ce qui est posé en entier quitte la file, sinon « Appliquer » le reposerait
-    // (WCT ne sait pas supprimer une fermeture). Partiel ou échec : l'entrée reste, avec son état.
+    // Essai où tout était DÉJÀ fermé : rien n'est parti, il n'y a rien à juger, l'entrée quitte la file.
+    // Dans les autres cas, c'est la réponse à « Essai valide ? » qui décide (validerEssai / supprimerEssai).
     // 1.29.01 (audit) : UN seul toast — le second remplaçait le premier, et un orange (échec, Stop)
     // devenait vert. Les deux messages sont réunis, dans la couleur du bilan.
-    if(limite>0 && posees.length){
-        posees.forEach(x=>{ const i=queue.indexOf(x); if(i>=0) queue.splice(i,1); });
-        renderQueue();
+    if(limite>0 && posees.length && !_essaiEnAttente && !douteSeul){
+        _retirerDeLaFile(posees);
         showToast(msgFin+' '+t('applyTestRetires',posees.length),7000,couleurFin);
-    } else showToast(msgFin,4000,couleurFin);
+    } else if(douteSeul) showToast(msgFin+' '+t('essaiDoute',douteSeul),12000,'#f57c00');
+    else showToast(msgFin,4000,couleurFin);
+};
+const _retirerDeLaFile=entrees=>{
+    entrees.forEach(x=>{ const i=queue.indexOf(x); if(i>=0) queue.splice(i,1); });
+    renderQueue();
+};
+// ─── « ESSAI VALIDE ? » (demande de MisterLogik, 21/12/2026) ───────────────────────────────
+// Un bandeau dans le dock, pas une fenêtre : l'éditeur doit pouvoir regarder la carte avant de répondre.
+const afficherQuestionEssai=()=>{
+    $id('wct-essai')?.remove();
+    const dock=document.querySelector('.wct-progress-dock');
+    if(!_essaiEnAttente || !dock) return;
+    const box=document.createElement('div');
+    box.id='wct-essai'; box.setAttribute('role','group'); box.setAttribute('aria-labelledby','wct-essai-q');
+    box.innerHTML=`<div id="wct-essai-q" role="status">${escHtml([t('essaiQuestion',_essaiEnAttente.seg.length+_essaiEnAttente.virages), _essaiEnAttente.doute?t('essaiDoute',_essaiEnAttente.doute):''].join(' ').trim())}</div>
+        <div class="wct-essai-btns"><button type="button" class="wct-btn wct-btn-neutral wct-btn-sm" id="wct-essai-non" title="${escHtml(t('tipEssaiNon'))}">${escHtml(t('essaiNon'))}</button>
+        <button type="button" class="wct-btn wct-btn-primary wct-btn-sm" id="wct-essai-oui" title="${escHtml(t('tipEssaiOui'))}">${escHtml(t('essaiOui'))}</button></div>`;
+    // Après un « Non » incomplet : une sortie qui garde les entrées dans la file.
+    if(_essaiEnAttente.entame){
+        const b=document.createElement('button');
+        b.type='button'; b.id='wct-essai-main'; b.className='wct-btn wct-btn-neutral wct-btn-sm';
+        b.title=t('tipEssaiMain'); b.textContent=t('essaiMain');
+        b.addEventListener('click',lacherEssai);
+        box.querySelector('.wct-essai-btns').prepend(b);
+    }
+    dock.appendChild(box);
+    box.querySelector('#wct-essai-oui').addEventListener('click',validerEssai);
+    box.querySelector('#wct-essai-non').addEventListener('click',supprimerEssai);
+};
+// Rend l'essai en attente s'il peut être jugé. Après un « Non » incomplet, des suppressions peuvent être
+// restées dans la pile de WME : le prochain Enregistrer les ferait partir. On le dit, et on attend.
+const _essaiJugeable=async()=>{
+    const es=_essaiEnAttente;
+    if(!es || _applyRunning) return null;
+    if(es.entame){
+        const n=await _compteEnAttente();
+        if(n!==0){ alert(t('essaiAttente',n)); return null; }
+    }
+    return es===_essaiEnAttente && !_applyRunning ? es : null;
+};
+const _cloreEssai=()=>{ _essaiEnAttente=null; afficherQuestionEssai(); updateActionBtns(); };
+const validerEssai=async()=>{
+    const es=await _essaiJugeable();
+    if(!es) return;
+    const posees=es.posees.filter(x=>queue.includes(x));   // la file a pu être vidée entre-temps
+    _cloreEssai();
+    _retirerDeLaFile(posees);
+    showToast(t('applyTestRetires',posees.length),5000,'#43a047');
+};
+const lacherEssai=async()=>{
+    const es=await _essaiJugeable();
+    if(!es) return;
+    _cloreEssai();
+    showToast(t('essaiMainDit',es.seg.length+es.virages),9000,'#f57c00');
+};
+// Une fermeture de l'essai se reconnaît à ce qu'elle EST (segment, sens, début, fin, motif), pas à un
+// identifiant : celui rendu par addClosure est provisoire. Deux fermetures d'un même sens ne peuvent pas
+// se chevaucher (Waze refuse), donc celle-là est la nôtre. Modifiée depuis : elle ne correspond plus, on
+// n'y touche pas.
+const _estDeLEssai=(c,p)=>Number(c.segmentId)===Number(p.sid) && !!c.isForward===!!p.fwd
+    && Math.abs(_versMurale(c.startDate)-p.a)<60000 && Math.abs(_versMurale(c.endDate)-p.b)<60000
+    && String(c.description||'').trim()===String(p.desc||'').trim();
+// Un sommet du milieu du segment : visible à l'écran, il garantit que l'API, qui ne lit que la vue,
+// rend bien les fermetures de ce segment. Un segment peut rester dans le modèle hors de la vue.
+const _pointDe=seg=>{ const c=seg?.geometry?.coordinates; return Array.isArray(c)&&c.length ? c[c.length>>1] : null; };
+const _aPortee=p=>{
+    const e=_wme.ext;
+    return !!(getSegById(p.sid) && p.pt && Array.isArray(e) && p.pt[0]>=e[0] && p.pt[0]<=e[2] && p.pt[1]>=e[1] && p.pt[1]<=e[3]);
+};
+// Pour chaque fermeture de `lot` : la fermeture qui existe chez Waze, false (elle n'y est plus) ou null
+// (on ne sait pas). C'est l'API qui tranche ; l'identifiant vient du modèle quand il la connaît. API
+// muette : le modèle peut prouver une PRÉSENCE, jamais une absence (getAll() lu trop tôt rend une liste
+// vide sans lever).
+const _retrouver=async(lot)=>{
+    await _wmeTout();
+    const objets=await _rafraichirFermeturesApi(), sids=lot.map(p=>p.sid);
+    const modele=(_wme.rcLisible&&getExistingClosures(sids))||[];
+    const api=objets?objets.map(_apiToClosure).filter(c=>!_fermetureFinie(c)):null;
+    return lot.map(p=>{
+        const m=modele.find(c=>_estDeLEssai(c,p))||null;
+        if(!api) return m;
+        const a=api.find(c=>_estDeLEssai(c,p));
+        return a?(m||a):false;
+    });
+};
+// Fin d'un essai : ce qui sera soumis à « Essai valide ? », ou null s'il n'y a rien à juger.
+const _bilanEssai=({ seg, virages, doutes, viragesDoute },posees)=>{
+    // Un lot sans réponse, recoupé puis posé, n'est plus un doute.
+    const cle=p=>[p.sid,p.fwd,p.a,p.b].join(), sures=new Set(seg.map(cle));
+    const doute=new Set(doutes.map(cle).filter(c=>!sures.has(c))).size+viragesDoute;
+    return (seg.length||virages||doute) ? { seg, virages, doute, posees, entame:false } : null;
+};
+const ESSAI_LOT=100;      // suppressions par enregistrement
+const ESSAI_REFUS_MAX=20; // enregistrements refusés avant de s'arrêter : au-delà, Waze refuse tout
+const supprimerEssai=async()=>{
+    // _applyRunning tout de suite : un second clic, ou Appliquer, ne doit pas partir pendant une attente.
+    if(!_essaiEnAttente || _applyRunning) return;
+    _applyRunning=true; _applyAborted=false;
+    const essai=_essaiEnAttente, stopBtn=$id('wct-btn-stop'), pbt=$id('wct-pb-text');
+    let reste=essai.seg.slice(), supprimees=0, introuvables=0, motif='', arret=false, taille=ESSAI_LOT, refuses=0;
+    const aPart=[];   // intraitables : mises de côté, pour que les autres partent quand même
+    const oter=l=>{ const x=new Set(l); reste=reste.filter(p=>!x.has(p)); };
+    const ecarter=(l,m)=>{ motif=motif||m; aPart.push(...l); oter(l); };
+    // Une entrée dont une fermeture n'est plus sur la carte n'est plus « posée en entier » : un « Oui »
+    // ultérieur ne doit pas la retirer de la file.
+    const entamer=l=>{ const x=new Set(l.map(p=>p.entree)); essai.posees=essai.posees.filter(e=>!x.has(e)); };
+    const partie=l=>{ entamer(l); oter(l); };
+    // Pile de WME différente de ce que WCT y a mis : ni enregistrer, ni défaire, et le dire.
+    const arreterPile=(lu,attendu)=>{ arret=true; motif=attendu?t('essaiPile',lu,attendu):t('essaiAttente',lu); alert(motif); };
+    try{
+        // Même règle que la pose : jamais avec des modifications de l'éditeur dans la pile de WME.
+        const n0=await _compteEnAttente();
+        if(n0!==0){ alert(t('essaiAttente',n0)); return; }
+        essai.entame=true;
+        document.querySelectorAll('#wct-essai button').forEach(b=>{ b.disabled=true; b.classList.add('wct-btn-dis'); });
+        if(stopBtn){ stopBtn.disabled=false; stopBtn.classList.remove('wct-btn-dis'); stopBtn.textContent=t('btnStop'); stopBtn.style.display='inline-flex'; }
+        if(pbt) pbt.textContent=t('essaiEnCours');
+        while(reste.length && !_applyAborted && !arret){
+            // Le SDK ne supprime que sur un segment chargé, et l'API ne lit que la vue : aller au segment.
+            const p0=reste[0];
+            await _wmeCarte();
+            if(!_aPortee(p0)){
+                if(p0.pt){
+                    try{ await sdk.Map.setMapCenter({ lonLat:{ lon:p0.pt[0], lat:p0.pt[1] }, zoomLevel:POLY_LOAD_ZOOM }); }
+                    catch(e){ log('supprimerEssai/centrage: '+e.message); }
+                    await _sweepSleep(SWEEP_SETTLE_MS);
+                    await waitMapLoaded();
+                    await _attendreSegments([p0.sid]);
+                    await _wmeCarte();   // la portée se juge sur la vue d'ARRIVÉE
+                }
+                if(_applyAborted) break;
+                // Hors de portée : on ne sait PAS si elle est encore là. Elle reste due, et on le dit.
+                if(!_aPortee(p0)){ ecarter(reste.filter(p=>p.sid===p0.sid),t('essaiNonCharge')); continue; }
+            }
+            const lot=reste.filter(_aPortee).slice(0,taille);
+            // Une fermeture tout juste posée peut manquer à la première lecture : trois lectures avant
+            // de conclure qu'elle n'est plus là.
+            let vues=[];
+            for(let k=0;k<3 && !_applyAborted;k++){
+                if(k) await _sweepSleep(1000);
+                vues=await _retrouver(lot);
+                if(vues.every(Boolean)) break;
+            }
+            if(_applyAborted) break;
+            if(vues.every(c=>c===null)){ motif=t('essaiIllisible'); break; }
+            const absentes=lot.filter((p,i)=>vues[i]===false);
+            introuvables+=absentes.length; partie(absentes);
+            ecarter(lot.filter((p,i)=>vues[i]===null),vues.includes(null)?t('essaiIllisible'):'');
+            // Pile de WME : comptée avant et après chaque geste, comme à la pose (voir _compteEnAttente).
+            const faits=[]; let attendu=0;
+            for(const [i,p] of lot.entries()){
+                if(!vues[i]) continue;
+                const avant=await _compteEnAttente();
+                if(avant!==attendu){ arreterPile(avant,attendu); break; }
+                try{ await sdk.DataModel.RoadClosures.deleteClosure({ roadClosureId:vues[i].id }); faits.push(p); entamer([p]); }
+                catch(e){ log('deleteClosure '+vues[i].id+': '+e.message); ecarter([p],e.message); }
+                const apres=await _compteEnAttente();
+                if(apres===null){ arreterPile(null,attendu); break; }
+                attendu=apres;
+            }
+            if(arret) break;
+            if(!faits.length) continue;
+            { const lu=await _compteEnAttente(); if(lu!==attendu || !attendu){ arreterPile(lu,attendu||faits.length); break; } }
+            let refus='';
+            _fermerErreurWme();
+            try{ await sdk.Editing.save(); }catch(e){ refus=e?.message||String(e); }
+            // save() répond « ok » même quand WME affiche un refus : lire aussi sa boîte d'erreur.
+            const er=document.querySelector('.error-list');
+            if(er){ refus=er.querySelector('.description')?.textContent||'error'; er.querySelector('.close-button')?.click(); }
+            const pile=await _compteEnAttente();   // lue tout de suite : ce qui s'y ajoute ensuite est à l'éditeur
+            // Le lot n'est pas parti : rien ne doit en rester dans la pile, sinon le prochain Enregistrer de
+            // l'éditeur le ferait partir à son insu.
+            const vider=async()=>{
+                const d=await _defaireLot(attendu);
+                if(d==='echec' || (d && typeof d==='object')) arreterPile(d.lu??attendu,attendu);
+            };
+            if(refus) await vider();
+            // C'est la relecture qui compte, pas la réponse de save(). Une lecture trop précoce rend
+            // encore l'ancien état : quatre lectures avant de conclure.
+            let encore=[];
+            for(let k=0;k<4;k++){
+                await _sweepSleep(1000);
+                encore=await _retrouver(faits);
+                if(refus || arret || encore.every(c=>c===false)) break;
+            }
+            // Refus que WME n'a pas montré : on défait si TOUT est encore sur la carte. Si le lot est
+            // parti, ce qui est dans la pile est à l'éditeur ; si on n'en sait rien, on le lui dit.
+            if(!refus && pile!==0 && !encore.includes(false)){
+                if(encore.every(Boolean)) await vider(); else arreterPile(pile,attendu);
+            }
+            const parties=faits.filter((p,i)=>encore[i]===false), restees=faits.filter(p=>!parties.includes(p));
+            supprimees+=parties.length; partie(parties);
+            if(!restees.length){ taille=Math.min(ESSAI_LOT,taille*2); continue; }
+            if(arret) break;
+            // Waze refuse le lot EN BLOC : recouper pour isoler la fautive, sans insister sans fin.
+            if(refus && ++refuses>=ESSAI_REFUS_MAX){ motif=refus; break; }
+            if(refus && restees.length>1) taille=Math.ceil(restees.length/2);
+            else ecarter(restees,refus||t(encore.includes(null)?'essaiIllisible':'essaiEncoreLa'));
+        }
+    }catch(e){
+        log('supprimerEssai: '+e.message);
+        motif=motif||e.message;
+    }finally{
+        _applyRunning=false;
+        if(stopBtn){ stopBtn.style.display='none'; stopBtn.disabled=false; stopBtn.classList.remove('wct-btn-dis'); stopBtn.textContent=t('btnStop'); }
+        if(pbt) pbt.textContent='';
+        if(essai.entame){
+            essai.seg=[...reste,...aPart];   // au prochain « Non », les fautives passent en dernier
+            const dues=essai.seg.length;
+            const dits=[dues?t('essaiReste',dues,motif):t('essaiSupprimees',supprimees)];
+            if(introuvables) dits.push(t('essaiIntrouvables',introuvables));
+            if(!dues){
+                if(essai.virages) dits.push(t('essaiVirages',essai.virages));
+                if(essai.doute) dits.push(t('essaiDoute',essai.doute));
+                if(queue.length) dits.push(t('essaiFile'));
+                _essaiEnAttente=null;
+                _resetEtatsCartes();
+                const box=$id('wct-apply-log'); if(box) box.style.display='none';   // le bilan parlait de fermetures retirées
+            }
+            const alerte=dues||introuvables||essai.virages||essai.doute;
+            showToast(dits.join(' '),alerte?12000:7000,alerte?'#f57c00':'#43a047');
+        }
+        afficherQuestionEssai();
+        updateActionBtns();
+    }
 };
 // Nombre de lignes REELLEMENT exportables d'une entree : cibles x occurrences, hors
 // lignes supprimees a la main. Une entree dont tout a ete supprime ne doit plus rien
@@ -16991,7 +17455,7 @@ const traceHandleFiles = (files) => {
 // chaque frappe. Ctrl est pris par WME (A/S/Z) et par le navigateur.
 // ⚠️ Alt+D, Alt+E et Alt+F sont écartés : Chrome les capte pour ses propres menus.
 // ⚠️⚠️ AUCUN raccourci pour APPLIQUER ni pour VIDER — les deux seules actions
-// irréversibles du script. Le SDK ne sait pas supprimer une fermeture, et Vider détruit
+// irréversibles du script (seul un essai 🧪 se retire, tant qu'on n'y a pas répondu), et Vider détruit
 // le seul relevé de ce qui a été posé. Un raccourci, c'est un jour où la main dérape :
 // ces deux-là gardent le bouton pour seul chemin. Ne pas « compléter » cette table.
 
@@ -17582,7 +18046,7 @@ const buildOverlay=()=>{
     <!-- Boutons fixes hors scroll -->
     <div id="wct-action-bar-wrap">
         <button class="wct-btn wct-btn-success wct-btn-dis" id="wct-btn-apply" title="${t('tipBtnApply')}">${t('btnApply')}</button>
-        <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-apply-test" title="${t('tipBtnApplyTest',APPLY_TEST_N)}">${t('btnApplyTest',APPLY_TEST_N)}</button>
+        <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-apply-test" title="${escHtml(t('tipBtnApplyTest'))}">${t('btnApplyTest')}</button>
         <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-export" title="${t('btnCsvAcTip')}">${t('btnCsvAc')}</button>
         <button class="wct-btn wct-btn-neutral wct-btn-dis" id="wct-btn-export-turn" title="${t('btnCsvTurnTip')}">${t('btnCsvTurn')}</button>
         <button class="wct-btn wct-btn-danger wct-btn-dis" id="wct-btn-clear" title="${t('tipBtnClear')}">${t('btnClear')}</button>
@@ -18854,13 +19318,13 @@ const connectOverlay=ov=>{
         // Idem pour la zone tracee : la file videe, elle ne decrit plus rien.
         renderPolyBanner(); refreshCfgGate();   // idem : seule la désélection sur la carte l'efface
     });
-    const lancerApplication=async(limite)=>{
+    const lancerApplication=async(essai)=>{
         // ⚠️ GARDE CONTRE LE DOUBLE CLIC. Sans elle, un second clic pendant une application
-        // en cours repart de l'entree 1 et ECRIT TOUT UNE SECONDE FOIS — et rien, dans WCT
-        // comme dans le SDK, ne sait supprimer une fermeture. Le cas n'est pas theorique :
+        // en cours repart de l'entree 1 et ECRIT TOUT UNE SECONDE FOIS. Le cas n'est pas theorique :
         // waitMapLoaded bloque jusqu'a 10 s sans que rien ne bouge a l'ecran, de quoi
         // croire son clic perdu. Meme raison pour le bouton Vider ci-dessus.
         if(_applyRunning) return;
+        if(_essaiEnAttente){ showToast(t('essaiRepondre'),4000,'#f57c00'); return; }
         // Modifications non enregistrées dans WME : save() les emporterait avec les fermetures, et
         // undoAll() les déferait si Waze refuse. Jusqu'à la 1.24.05 on le DISAIT sans l'interdire ;
         // la doctrine France (§ 3.1, octobre 2026) veut qu'un script ne touche jamais aux
@@ -18875,16 +19339,25 @@ const connectOverlay=ov=>{
         // Acte identifiable (doctrine France § 3.3) : une entrée SANS MOTIF est SIGNALÉE, pas bloquée
         // (arbitrage de l'auteur du 11/10/2026). Le MTE n'est jamais exigé, et le message n'en parle
         // pas ; une entrée rattachée à un MTE n'est pas signalée, l'événement tenant lieu d'acte.
-        const cible=limite>0?queue.slice(0,limite):queue;
-        const sansActe=cible.filter(e=>!e.config?.mteId && !String(e.config?.reason||'').trim()).length;
+        const annonce=n=>{
+            const cible=n>0?queue.slice(0,n):queue, total=_queueTotalClosures(cible);
+            const sansActe=cible.filter(e=>!e.config?.mteId && !String(e.config?.reason||'').trim()).length;
+            return { valeur:n, libelle:n>0?t('essaiOption',total,n):'', question:n>0?t('confirmApplyTest',total,n):t('confirmApply',total,cible.length),
+                     avertissement:sansActe?t('confirmApplySansActe',sansActe).trim():'' };
+        };
+        // Essai : les tailles qui laissent encore quelque chose dans la file.
+        const options=essai?ESSAI_TAILLES.filter(n=>n<queue.length).map(annonce):null;
+        if(essai && !options.length) return;
+        const dit=essai?(options.find(o=>o.valeur===essaiTaille)||options[0]):annonce(0);
         // Une seule fenêtre : la confirmation, qui porte le rappel de responsabilité tant qu'il n'est pas
         // accepté (banc:rappel). Refus : rien n'est publié.
-        const question=limite>0?t('confirmApplyTest',_queueTotalClosures(cible),cible.length):t('confirmApply',_queueTotalClosures(cible),cible.length);
-        if(!await confirmerPublication(question,sansActe?t('confirmApplySansActe',sansActe).trim():''))return;
-        await applyQueue(limite);
+        const reponse=await confirmerPublication(dit.question,dit.avertissement,essai?{ titre:t('essaiChoix'), valeur:dit.valeur, options }:null);
+        if(!reponse)return;
+        if(essai) essaiTaille=reponse;
+        await applyQueue(essai?reponse:0);
     };
-    $id('wct-btn-apply')?.addEventListener('click',()=>lancerApplication(0));
-    $id('wct-btn-apply-test')?.addEventListener('click',()=>{ if(queue.length>APPLY_TEST_N) lancerApplication(APPLY_TEST_N); });
+    $id('wct-btn-apply')?.addEventListener('click',()=>lancerApplication(false));
+    $id('wct-btn-apply-test')?.addEventListener('click',()=>lancerApplication(true));
 
     $id('wct-btn-stop')?.addEventListener('click',()=>{ requestApplyAbort(); });
     // Échap = secours clavier : atteint l'interruption même si un masque WME (« Enregistrement… »)
@@ -20109,7 +20582,7 @@ const setLang=pref=>{
     connectOverlay(ov);
     // Le verrou de Configurer et le bandeau de zone vivent en VARIABLES : le DOM
     // vient d’être reconstruit, il faut les y reposer.
-    renderPolyBanner(); refreshCfgGate();
+    renderPolyBanner(); refreshCfgGate(); afficherQuestionEssai();
     if(pos){ov.style.left=pos.left;ov.style.top=pos.top;ov.style.right=pos.right;ov.style.bottom=pos.bottom;}
     applyDisplayMode(_displayMode);
     if(cfg)applyConfig(cfg);
@@ -20644,7 +21117,7 @@ const init=async()=>{
     // rechargement pour une reprise qui marche, ce serait fabriquer l'avertissement qu'on
     // cesse de lire, exactement ce que test-plage.js interdit ailleurs.
     window.addEventListener('beforeunload', e => {
-        if(!_applyRunning && !(queue.length && _queueTropGrosse)) return;
+        if(!_applyRunning && !_essaiEnAttente && !(queue.length && _queueTropGrosse)) return;
         e.preventDefault();
         e.returnValue = t('queueLeaveWarn');
         return e.returnValue;
